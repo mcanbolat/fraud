@@ -194,6 +194,34 @@ begin
     end if;
     -- keep only the numbers themselves
     p_data := jsonb_build_object('nums', p_data->'nums');
+  elsif s.game = 'donations' then
+    if p_kind <> 'main' then raise exception 'Bad submission kind.'; end if;
+    v_n := coalesce((s.params->>'k')::int, 5);
+    if jsonb_typeof(p_data->'picks') is distinct from 'array' then
+      raise exception 'Pick exactly % taxpayers.', v_n;
+    end if;
+    if jsonb_array_length(p_data->'picks') <> v_n then
+      raise exception 'Pick exactly % taxpayers.', v_n;
+    end if;
+    if exists (select 1 from jsonb_array_elements(p_data->'picks') e
+               where case when jsonb_typeof(e) = 'number'
+                          then (e #>> '{}')::numeric <> trunc((e #>> '{}')::numeric)
+                               or (e #>> '{}')::numeric < 1 or (e #>> '{}')::numeric > 100
+                          else true end) then
+      raise exception 'Every pick must be a taxpayer ID from 1 to 100.';
+    end if;
+    if (select count(distinct (e #>> '{}')::numeric) from jsonb_array_elements(p_data->'picks') e) <> v_n then
+      raise exception 'Pick % different taxpayers.', v_n;
+    end if;
+    if p_data ? 'reason' and jsonb_typeof(p_data->'reason') not in ('null', 'string') then
+      raise exception 'Bad reason.';
+    end if;
+    if jsonb_typeof(p_data->'reason') = 'string' and (p_data->>'reason') not in ('amount', 'ratio', 'occupation', 'gut') then
+      raise exception 'Bad reason.';
+    end if;
+    -- keep only the picks and the (optional) reason
+    p_data := jsonb_build_object('picks', p_data->'picks', 'reason',
+                case when jsonb_typeof(p_data->'reason') = 'string' then p_data->'reason' else null end);
   else
     if p_label is not null and char_length(p_label) > 40 then raise exception 'Label too long.'; end if;
   end if;

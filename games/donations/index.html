@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* auto-refresh when a newer version is published */
+(function(){var V="6";fetch("../../version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){var k="fraud_reload_"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(function(){})})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit the Donors — Fraud Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../fraud.css?v=6">
+<script src="../../vendor/supabase.js?v=6"></script>
+<script src="../../config.js?v=6"></script>
+<script src="../../fraud.js?v=6"></script>
+<script src="data/taxpayers.js?v=6"></script>
+<script src="model.js?v=6"></script>
+<style>
+  .page{max-width:620px;margin:0 auto;padding:14px 14px 90px}
+  .story{border-left:5px solid var(--gold);background:var(--goldsoft);padding:12px 16px;border-radius:8px}
+  .story p{margin:0 0 8px} .story p:last-child{margin:0}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+  .chip{background:var(--soft);color:var(--ink);border:1px solid var(--rule);border-radius:999px;padding:5px 12px;font-size:13px}
+  .chip:hover{background:#e3ece7}
+  .chip.on{background:var(--green);color:#fff;border-color:var(--green)}
+  .tw{max-height:56vh;overflow:auto;border:1px solid var(--rule);border-radius:10px;background:#fff}
+  .tw table{font-size:13.5px;font-variant-numeric:tabular-nums}
+  .tw th{position:sticky;top:0;background:#f1f4f2;cursor:pointer;white-space:nowrap;user-select:none;z-index:1;padding:8px 6px}
+  .tw th.sorted{color:var(--green)}
+  .tw td,.tw th{padding:8px 6px;text-align:right}
+  .tw td:nth-child(2),.tw th:nth-child(2),.tw td:nth-child(3),.tw th:nth-child(3){text-align:left}
+  .tw tbody tr{cursor:pointer}
+  .tw tbody tr:hover{background:var(--soft)}
+  .tw tbody tr.sel{background:var(--goldsoft);box-shadow:inset 4px 0 0 var(--gold);font-weight:600}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:3px solid var(--gold);padding:10px 14px;z-index:5}
+  .bar .in{max-width:620px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between}
+  .cnt{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+  .cnt.good{color:var(--good)}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .opt{display:flex;gap:8px;align-items:center;margin:0;padding:9px 10px;border:1px solid var(--rule);border-radius:8px;background:#fff;font-weight:500;font-size:14px;color:var(--ink);cursor:pointer}
+  .opt input{width:auto;margin:0}
+  .opt.on{border-color:var(--gold);background:var(--goldsoft)}
+  .conf{background:#eef8f1;border:1px solid var(--good);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .dbtn{background:transparent;color:var(--muted);border:1px dashed var(--rule);font-size:12px;padding:4px 10px}
+  .score{font-family:"Fraunces",Georgia,serif;font-size:44px;font-weight:700;line-height:1}
+  .hit td{background:#e3f3ea} .miss td{background:#fbeceb}
+  .tag{font-weight:700;font-size:12px}
+  .tag.hit{color:var(--good)} .tag.miss{color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="topbar"><a class="brand" href="../../">Fraud Analytics <small>Game 4 · Audit the Donors</small></a><span class="who" id="who"></span></div>
+<div class="page">
+  <div id="demoBanner" class="demo hidden">Demo mode: nothing is saved. <a href="#" id="demoReset">Start over</a> · <button class="dbtn" id="demoRevealBtn">Simulate the instructor's reveal</button></div>
+
+  <section id="gJoin" class="card hidden" style="margin-top:24px">
+    <h2>🔎 Audit the Donors</h2>
+    <p class="muted small">Which tax returns deserve a closer look? Join your class session to play.</p>
+    <label for="gCode">Session code</label><input id="gCode" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
+    <label for="gNick">Nickname (optional: leave blank to stay anonymous)</label><input id="gNick" maxlength="40" autocomplete="off">
+    <button id="gBtnJoin" class="full" style="margin-top:14px">Join</button>
+    <div class="err" id="gJoinErr"></div>
+  </section>
+
+  <section id="gMain" class="hidden">
+    <div class="card story">
+      <h2 style="margin:0 0 8px">🔎 Audit the Donors</h2>
+      <p>You work for the tax office. <b>100 people</b> claimed a charitable donation deduction on their tax return. You only have time to <b>audit <span class="K">5</span></b> of them.</p>
+      <p><b>Which <span class="K">5</span> donations look suspicious?</b> Tap a row to select it. You can sort the table and filter by occupation.</p>
+    </div>
+
+    <div id="vInput">
+      <div class="card" style="padding:12px">
+        <div class="chips" id="chips"></div>
+        <div class="tw"><table id="tbl"><thead><tr id="thr"></tr></thead><tbody id="tb"></tbody></table></div>
+        <p class="small" style="margin:8px 0 0"><a href="data/taxpayers.csv" download>Download the data (CSV)</a></p>
+      </div>
+      <div class="card">
+        <h3>Optional: what drove your choice?</h3>
+        <div class="opts" id="opts"></div>
+      </div>
+      <div class="err" id="err" style="padding:0 4px"></div>
+    </div>
+
+    <div id="vDone" class="conf hidden"><b>✔ Submitted.</b> <span id="doneInfo"></span><br>
+      <span class="small">You can change your picks until the instructor reveals the results. Keep this page open: your score will appear here.</span></div>
+
+    <div id="vResult" class="hidden"></div>
+  </section>
+</div>
+<div class="bar hidden" id="bar"><div class="in"><span class="cnt" id="cnt">0/5 selected</span><span style="display:flex;gap:8px"><button class="ghost" id="clr">Clear</button><button id="sub" disabled>Submit</button></span></div></div>
+
+<script>
+const $ = FRAUD.$, M = DONATIONS, REASONS = M.REASONS, ROWS = M.rowsOf();
+let st = null, K = M.DEFAULTS.k, poll = null;
+let sel = [], reason = null, occ = "All", sortKey = "id", sortDir = 1;
+const fmt = (n) => Number(n).toLocaleString("en-US");
+const usd = (n) => "$" + fmt(Math.round(n));
+
+FRAUD.setup({ game: "donations", defaults: M.DEFAULTS });
+$("gBtnJoin").onclick = join;
+$("gNick").addEventListener("keydown", (e) => { if (e.key === "Enter") join(); });
+$("demoReset").onclick = (e) => { e.preventDefault(); FRAUD.forget(); location.reload(); };
+$("demoRevealBtn").onclick = async () => { FRAUD.demoReveal(); await refresh(); };
+init();
+
+async function init() {
+  if (FRAUD.DEMO) $("demoBanner").classList.remove("hidden");
+  $("gCode").value = FRAUD.urlCode() || (FRAUD.DEMO ? "DEMO" : "");
+  const s = FRAUD.saved(), want = FRAUD.urlCode();
+  let state = null;
+  if (s && (!want || s.code === want)) state = await FRAUD.resume();
+  if (state) load(state);
+  else { show("gJoin"); (want ? $("gNick") : $("gCode")).focus(); }
+}
+function show(id) { ["gJoin", "gMain"].forEach((s) => $(s).classList.toggle("hidden", s !== id)); window.scrollTo(0, 0); }
+async function join() {
+  $("gJoinErr").textContent = ""; $("gBtnJoin").disabled = true;
+  try { load(await FRAUD.join($("gCode").value.trim(), $("gNick").value.trim())); }
+  catch (e) { $("gJoinErr").textContent = e.message; }
+  finally { $("gBtnJoin").disabled = false; }
+}
+const mySub = () => (st.submissions || []).find((s) => s.kind === "main") || null;
+
+function load(state) {
+  st = state; K = Number((st.session.params || {}).k) || M.DEFAULTS.k;
+  $("who").textContent = st.nickname + " · " + st.session.code;
+  document.querySelectorAll(".K").forEach((e) => e.textContent = K);
+  show("gMain");
+  const mine = mySub();
+  if (mine && mine.data && Array.isArray(mine.data.picks)) { sel = mine.data.picks.slice(); reason = mine.data.reason || null; }
+  buildChips(); buildOpts(); drawHead(); drawBody(); update(); paint();
+  clearInterval(poll); poll = setInterval(refresh, 4000);
+}
+async function refresh() {
+  if (!st || document.hidden && !FRAUD.DEMO) return;
+  try { const s = await FRAUD.rpc("fraud_resume", { p_player: st.player_id, p_token: st.token }); st = s; if (s.session.revealed) paint(); }
+  catch (_) { /* transient: retry on the next tick */ }
+}
+function paint() {
+  const revealed = st.session.revealed, mine = mySub();
+  $("vInput").classList.toggle("hidden", revealed);
+  $("bar").classList.toggle("hidden", revealed);
+  $("vDone").classList.toggle("hidden", revealed || !mine);
+  $("vResult").classList.toggle("hidden", !revealed);
+  $("sub").textContent = mine ? "Update" : "Submit";
+  if (mine) $("doneInfo").textContent = "Saved at " + new Date(mine.updated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
+  if (revealed) { clearInterval(poll); $("vResult").innerHTML = resultHtml(mine); }
+}
+
+// ---------------------------------------------------------------- table
+const COLS = [["id", "ID"], ["occ", "Occupation"], ["gender", "Gender"], ["income", "Income $"], ["donation", "Donation $"]];
+function drawHead() {
+  $("thr").innerHTML = COLS.map(([k, l]) => `<th data-k="${k}" class="${k === sortKey ? "sorted" : ""}">${l}${k === sortKey ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("");
+  $("thr").querySelectorAll("th").forEach((th) => th.onclick = () => {
+    const k = th.dataset.k; if (k === sortKey) sortDir = -sortDir; else { sortKey = k; sortDir = (k === "occ" || k === "gender" || k === "id") ? 1 : -1; }
+    drawHead(); drawBody();
+  });
+}
+function drawBody() {
+  const rows = ROWS.filter((r) => occ === "All" || r.occ === occ).sort((a, b) => {
+    const x = a[sortKey], y = b[sortKey]; return (x < y ? -1 : x > y ? 1 : a.id - b.id) * sortDir; });
+  $("tb").innerHTML = rows.map((r) => `<tr data-id="${r.id}" class="${sel.includes(r.id) ? "sel" : ""}"><td>${r.id}</td><td>${r.occ}</td><td>${r.gender}</td><td>${fmt(r.income)}</td><td>${fmt(r.donation)}</td></tr>`).join("");
+  $("tb").querySelectorAll("tr").forEach((tr) => tr.onclick = () => toggle(+tr.dataset.id, tr));
+}
+function buildChips() {
+  const occs = ["All"].concat([...new Set(ROWS.map((r) => r.occ))]);
+  $("chips").innerHTML = occs.map((o) => `<button class="chip ${o === occ ? "on" : ""}" data-o="${o}">${o}</button>`).join("");
+  $("chips").querySelectorAll("button").forEach((b) => b.onclick = () => { occ = b.dataset.o; buildChips(); drawBody(); });
+}
+function buildOpts() {
+  $("opts").innerHTML = Object.entries(REASONS).map(([k, l]) => `<label class="opt ${reason === k ? "on" : ""}"><input type="radio" name="why" value="${k}" ${reason === k ? "checked" : ""}> ${l}</label>`).join("");
+  $("opts").querySelectorAll("input").forEach((i) => i.onchange = () => { reason = i.value; buildOpts(); });
+}
+function toggle(id, tr) {
+  const i = sel.indexOf(id);
+  if (i >= 0) sel.splice(i, 1);
+  else { if (sel.length >= K) { $("err").textContent = `You can select only ${K}. Tap a selected row to remove it first.`; return; } sel.push(id); }
+  $("err").textContent = ""; tr.classList.toggle("sel", sel.includes(id)); update();
+}
+function update() {
+  const ok = sel.length === K;
+  $("cnt").textContent = `${sel.length}/${K} selected`; $("cnt").className = "cnt" + (ok ? " good" : "");
+  $("sub").disabled = !ok; $("clr").disabled = !sel.length;
+}
+$("clr").onclick = () => { sel = []; $("err").textContent = ""; drawBody(); update(); };
+$("sub").onclick = async () => {
+  if (sel.length !== K) return;
+  $("sub").disabled = true; $("err").textContent = "";
+  try { st = await FRAUD.submit(st, "main", { picks: sel.slice(), reason: reason || null }, null); paint(); $("vDone").scrollIntoView({ behavior: "smooth", block: "center" }); }
+  catch (e) { $("err").textContent = e.message; if (/revealed|locked/i.test(e.message)) refresh(); }
+  finally { update(); }
+};
+
+// ---------------------------------------------------------------- result
+function resultHtml(mine) {
+  const model = M.fit(), by = Object.fromEntries(model.taxpayers.map((t) => [t.id, t]));
+  const target = M.STRATEGIES.regression(model, K);
+  if (!mine || !mine.data || !Array.isArray(mine.data.picks)) return `<div class="card"><h2>The instructor has revealed the results</h2><p>You did not submit your picks before the reveal, so there is no score for you. Follow along with the class discussion.</p></div>`;
+  const picks = mine.data.picks, sc = M.score(picks, model, K);
+  const rows = picks.map((id) => { const t = by[id], h = target.includes(id); if (!t) return "";
+    return `<tr class="${h ? "hit" : "miss"}"><td>#${id}</td><td>${t.occ}, ${t.gender}</td><td>${usd(t.income)}</td><td>${usd(t.donation)}</td><td><span class="tag ${h ? "hit" : "miss"}">${h ? "Hit" : "Miss"}</span></td></tr>`; }).join("");
+  const missed = target.filter((id) => !picks.includes(id)).map((id) => by[id]);
+  return `<div class="card"><h2>Your result</h2>
+    <div style="display:flex;align-items:baseline;gap:10px"><span class="score">${sc.hits}/${K}</span><span class="muted">of the real outliers found</span></div>
+    <div class="scroll" style="margin-top:10px"><table><tr><th>ID</th><th>Who</th><th>Income</th><th>Donation</th><th>Result</th></tr>${rows}</table></div></div>
+    <div class="card"><h3>What was going on</h3>
+    <p style="margin-top:0">A big donation is not the same as a suspicious donation. Physicians earn a lot and give a lot, so their large deductions are <b>normal for them</b>. The real red flags are donations that are large <b>for that person's income, occupation and gender</b>.</p>
+    <p>The class used a regression to predict each person's donation from income, occupation and gender, and then looked at how far each actual donation sat above its prediction. The ${K} biggest gaps were: ${target.map((id) => `<b>#${id}</b> (${by[id].occ.toLowerCase()}, claimed ${usd(by[id].donation)}, expected about ${usd(by[id].pred)})`).join("; ")}.</p>
+    ${missed.length ? `<p class="small muted" style="margin-bottom:0">You missed: ${missed.map((t) => "#" + t.id).join(", ")}.</p>` : `<p class="small ok" style="margin-bottom:0"><b>You caught all of them.</b></p>`}</div>`;
+}
+</script>
+</body>
+</html>
