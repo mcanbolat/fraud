@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <script>/* auto-refresh when a newer version is published */
-(function(){var V="8";fetch("../../version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){var k="fraud_reload_"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(function(){})})();</script>
+(function(){var V="9";fetch("../../version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){var k="fraud_reload_"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(function(){})})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Titanic — Fraud Analytics</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=EB+Garamond:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../fraud.css?v=8">
-<script src="../../vendor/supabase.js?v=8"></script>
-<script src="../../config.js?v=8"></script>
-<script src="../../fraud.js?v=8"></script>
-<script src="passengers.js?v=8"></script>
-<script src="model.js?v=8"></script>
+<link rel="stylesheet" href="../../fraud.css?v=9">
+<script src="../../vendor/supabase.js?v=9"></script>
+<script src="../../config.js?v=9"></script>
+<script src="../../fraud.js?v=9"></script>
+<script src="passengers.js?v=9"></script>
+<script src="model.js?v=9"></script>
 <style>
   :root{--brass:#c9a24b;--brass2:#e6c777;--navy:#081330;--cream:#f7efd8;--cream2:#efe3c3;--tink:#2a2418;--tmut:#6b5f45}
   body{background:linear-gradient(180deg,#050b1f 0%,#0a1a40 45%,#10294f 100%) fixed;color:#f3ecd8;min-height:100vh;position:relative}
@@ -87,7 +87,7 @@
 <div class="topbar"><a class="brand" href="../../">Fraud Analytics <small>Game 4 · Titanic</small></a><span class="who" id="who"></span></div>
 <div class="page">
   <div class="hero">
-    <svg viewBox="0 0 400 150" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Silhouette of a four-funnel ocean liner at night">
+    <svg viewBox="0 -45 400 195" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Silhouette of a four-funnel ocean liner at night">
       <defs>
         <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#142c58"/><stop offset="1" stop-color="#081330"/></linearGradient>
         <radialGradient id="moon" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6d8"/><stop offset="1" stop-color="#fff6d800"/></radialGradient>
@@ -253,7 +253,7 @@ $("sub").onclick = async () => {
 // ---------------------------------------------------------------- result (the key is loaded only now)
 function loadKey() {
   if (window.TITANIC_KEY) return Promise.resolve(window.TITANIC_KEY);
-  return new Promise((ok, no) => { const s = document.createElement("script"); s.src = "key.js?v=8"; s.onload = () => ok(window.TITANIC_KEY); s.onerror = () => no(new Error("Could not load the answer key.")); document.head.appendChild(s); });
+  return new Promise((ok, no) => { const s = document.createElement("script"); s.src = "key.js?v=9"; s.onload = () => ok(window.TITANIC_KEY); s.onerror = () => no(new Error("Could not load the answer key.")); document.head.appendChild(s); });
 }
 async function showResult(mine) {
   $("vResult").innerHTML = `<div class="panel"><p class="muted">Loading your results...</p></div>`;
