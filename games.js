@@ -9,6 +9,8 @@ window.FRAUD_CATALOG = [
   { key: "benford", num: "Tool", topic: "Digit analysis", title: "Digit Analysis", status: "live", standalone: true,
     blurb: "Analyze 80,000 US Census population counts and other datasets: which first and last digits do real numbers have, what survives rescaling, and which kinds of tampering can be caught?" },
   { key: "donations", prefix: "TAX", num: "Game 3", topic: "Regression & outliers", title: "Audit the Donors", status: "live",
-    blurb: "100 tax returns claim a charitable donation. You can audit five. Which donations are really out of line?" }
+    blurb: "100 tax returns claim a charitable donation. You can audit five. Which donations are really out of line?" },
+  { key: "titanic", prefix: "SHIP", num: "Game 4", topic: "Logistic regression", title: "Titanic", status: "live",
+    blurb: "Ten passengers, one night in April 1912. Estimate each one's chance of surviving." }
 ];
 window.FRAUD_GAMES = window.FRAUD_GAMES || {};

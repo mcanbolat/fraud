@@ -222,6 +222,24 @@ begin
     -- keep only the picks and the (optional) reason
     p_data := jsonb_build_object('picks', p_data->'picks', 'reason',
                 case when jsonb_typeof(p_data->'reason') = 'string' then p_data->'reason' else null end);
+  elsif s.game = 'titanic' then
+    if p_kind <> 'main' then raise exception 'Bad submission kind.'; end if;
+    v_n := coalesce((s.params->>'n')::int, 10);
+    if jsonb_typeof(p_data->'probs') is distinct from 'array' then
+      raise exception 'Send % probabilities.', v_n;
+    end if;
+    if jsonb_array_length(p_data->'probs') <> v_n then
+      raise exception 'You must enter exactly % probabilities.', v_n;
+    end if;
+    if exists (select 1 from jsonb_array_elements(p_data->'probs') e
+               where case when jsonb_typeof(e) = 'number'
+                          then (e #>> '{}')::numeric < 0 or (e #>> '{}')::numeric > 100
+                          else true end) then
+      raise exception 'Every probability must be a number from 0 to 100.';
+    end if;
+    -- keep only the probabilities, rounded to 1 decimal
+    p_data := jsonb_build_object('probs', (select jsonb_agg(round((e #>> '{}')::numeric, 1) order by o)
+                                           from jsonb_array_elements(p_data->'probs') with ordinality t(e, o)));
   else
     if p_label is not null and char_length(p_label) > 40 then raise exception 'Label too long.'; end if;
   end if;

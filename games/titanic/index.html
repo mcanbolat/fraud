@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* auto-refresh when a newer version is published */
+(function(){var V="8";fetch("../../version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){var k="fraud_reload_"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(function(){})})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Titanic — Fraud Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=EB+Garamond:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../fraud.css?v=8">
+<script src="../../vendor/supabase.js?v=8"></script>
+<script src="../../config.js?v=8"></script>
+<script src="../../fraud.js?v=8"></script>
+<script src="passengers.js?v=8"></script>
+<script src="model.js?v=8"></script>
+<style>
+  :root{--brass:#c9a24b;--brass2:#e6c777;--navy:#081330;--cream:#f7efd8;--cream2:#efe3c3;--tink:#2a2418;--tmut:#6b5f45}
+  body{background:linear-gradient(180deg,#050b1f 0%,#0a1a40 45%,#10294f 100%) fixed;color:#f3ecd8;min-height:100vh;position:relative}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.9;
+    background-image:
+      radial-gradient(1.2px 1.2px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 90px 80px,#fff8,transparent),
+      radial-gradient(1.5px 1.5px at 160px 20px,#fff,transparent),radial-gradient(1px 1px at 230px 120px,#fffa,transparent),
+      radial-gradient(1.2px 1.2px at 300px 60px,#fff,transparent),radial-gradient(1px 1px at 60px 170px,#fff9,transparent),
+      radial-gradient(1px 1px at 270px 200px,#fff8,transparent),radial-gradient(1.4px 1.4px at 130px 230px,#fff,transparent);
+    background-size:340px 260px}
+  h1,h2,h3,.serif{font-family:"Playfair Display","EB Garamond",Georgia,serif}
+  .topbar{background:var(--navy);border-bottom:3px solid var(--brass);position:relative;z-index:2}
+  .topbar .brand{font-family:"Playfair Display",Georgia,serif}
+  .page{max-width:620px;margin:0 auto;padding:0 14px 110px;position:relative;z-index:1}
+  .hero{position:relative;margin:0 -14px;overflow:hidden}
+  .hero svg{display:block;width:100%;height:auto}
+  .hero .t{position:absolute;left:0;right:0;top:14px;text-align:center}
+  .hero .t h1{margin:0;font-size:30px;letter-spacing:1px;color:var(--brass2);text-shadow:0 2px 8px #000a}
+  .hero .t small{display:block;font-family:"EB Garamond",Georgia,serif;font-size:15px;color:#d9cfb2;letter-spacing:2px;text-transform:uppercase;margin-top:2px}
+  .panel{background:rgba(8,19,48,.82);border:1px solid #c9a24b66;border-radius:12px;padding:16px 18px;margin-bottom:14px;box-shadow:0 4px 18px #0006}
+  .panel p{margin:0 0 8px;font-family:"EB Garamond",Georgia,serif;font-size:18px;line-height:1.45}
+  .panel p:last-child{margin:0}
+  .panel h2{margin:0 0 8px;color:var(--brass2);font-size:22px}
+  .panel .muted,.panel label{color:#cfc6ab}
+  .panel input{background:#fff}
+  .ticket{position:relative;background:var(--cream);color:var(--tink);border-radius:10px;margin-bottom:14px;box-shadow:0 5px 16px #0007;overflow:hidden;border-left:10px solid var(--brass)}
+  .ticket::before,.ticket::after{content:"";position:absolute;left:-16px;width:20px;height:20px;border-radius:50%;background:#0a1a40}
+  .ticket::before{top:-10px}.ticket::after{bottom:-10px}
+  .ticket .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 14px 0;font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:var(--tmut);font-weight:600}
+  .ticket .hd .pl{color:#8a6a1c;font-weight:700}
+  .ticket .nm{font-family:"Playfair Display",Georgia,serif;font-weight:700;font-size:19px;line-height:1.25;padding:4px 14px 8px}
+  .ticket dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px;margin:0;padding:0 14px 12px}
+  .ticket dt{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--tmut);font-weight:600}
+  .ticket dd{margin:0;font-family:"EB Garamond",Georgia,serif;font-size:17px;font-weight:500}
+  .ticket .ctl{border-top:2px dashed #c9b57f;background:var(--cream2);padding:12px 14px 14px}
+  .ticket .q{font-size:13.5px;font-weight:600;margin-bottom:6px;color:var(--tink)}
+  .row{display:flex;align-items:center;gap:12px}
+  .numbox{display:flex;align-items:center;gap:4px;flex:none}
+  .numbox input{width:76px;text-align:right;font-size:18px;font-weight:700;padding:8px;border:2px solid #b9a263;background:#fffdf5;color:var(--tink)}
+  .numbox span{font-weight:700;font-size:18px}
+  input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:44px;background:transparent;padding:0;border:0;margin:0}
+  input[type=range]:focus{outline:none}
+  input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,#b9c9d8,#c9a24b)}
+  input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,#b9c9d8,#c9a24b)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:var(--navy);border:3px solid var(--brass2);margin-top:-10px;box-shadow:0 1px 4px #0006}
+  input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--navy);border:3px solid var(--brass2)}
+  .untouched::-webkit-slider-thumb{background:#fff;border-color:#8a8a8a;opacity:.85}
+  .untouched::-moz-range-thumb{background:#fff;border-color:#8a8a8a}
+  .hint{font-size:12px;color:var(--tmut);margin-top:2px}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:var(--navy);border-top:3px solid var(--brass);padding:10px 14px;z-index:5}
+  .bar .in{max-width:620px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between}
+  .cnt{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;color:#f3ecd8}
+  .cnt.good{color:#8fe0a9}
+  .meter{height:6px;border-radius:3px;background:#ffffff22;margin-top:4px;width:140px}.meter i{display:block;height:100%;border-radius:3px;background:var(--brass2)}
+  button.brass{background:var(--brass2);color:#1a1405}
+  button.brass:hover{background:#f0d58f}
+  button.ghost{color:#f3ecd8;border-color:#ffffff55}
+  .conf{background:#173a2b;border:1px solid #5fbf86;border-radius:10px;padding:12px 14px;margin-bottom:14px;color:#e6f6ec}
+  .dbtn{background:transparent;color:#5b4b00;border:1px dashed #b39b2a;font-size:12px;padding:4px 10px}
+  .big{font-family:"Playfair Display",Georgia,serif;font-size:44px;font-weight:700;line-height:1;color:var(--brass2)}
+  .res{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;padding:0 14px 12px}
+  .res div b{display:block;font-family:"Playfair Display",Georgia,serif;font-size:22px}
+  .res div span{font-size:10.5px;letter-spacing:1.1px;text-transform:uppercase;color:var(--tmut);font-weight:600}
+  .out{display:inline-block;font-weight:700;font-size:12.5px;padding:3px 10px;border-radius:999px;letter-spacing:.4px}
+  .out.s{background:#d4ecd9;color:#1d5a34}.out.d{background:#e6e0d0;color:#4a4332;border:1px solid #bdb392}
+  .gap.pos{color:#8a4b00}.gap.neg{color:#1d4f8a}
+  .err{color:#ffb4a8}
+</style>
+</head>
+<body>
+<div class="topbar"><a class="brand" href="../../">Fraud Analytics <small>Game 4 · Titanic</small></a><span class="who" id="who"></span></div>
+<div class="page">
+  <div class="hero">
+    <svg viewBox="0 0 400 150" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Silhouette of a four-funnel ocean liner at night">
+      <defs>
+        <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#142c58"/><stop offset="1" stop-color="#081330"/></linearGradient>
+        <radialGradient id="moon" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6d8"/><stop offset="1" stop-color="#fff6d800"/></radialGradient>
+      </defs>
+      <circle cx="330" cy="46" r="26" fill="url(#moon)"/><circle cx="330" cy="46" r="8" fill="#fff3cf"/>
+      <rect x="0" y="118" width="400" height="32" fill="url(#sea)"/>
+      <g fill="#050b1f">
+        <!-- hull -->
+        <path d="M52 112 L348 112 L340 126 L68 126 Z"/><path d="M46 104 Q50 112 52 112 L348 112 Q352 104 356 100 L46 100 Z" transform="translate(0 0)"/>
+        <!-- decks and superstructure -->
+        <rect x="78" y="92" width="244" height="9"/><rect x="104" y="84" width="192" height="9"/><rect x="126" y="76" width="148" height="9"/>
+        <!-- funnels -->
+        <rect x="136" y="56" width="16" height="21" rx="1"/><rect x="167" y="54" width="16" height="23" rx="1"/><rect x="198" y="54" width="16" height="23" rx="1"/><rect x="229" y="56" width="16" height="21" rx="1"/>
+        <!-- masts and rigging -->
+        <rect x="100" y="52" width="2.4" height="40"/><rect x="298" y="56" width="2.4" height="36"/>
+        <path d="M101 56 L60 100 M101 56 L130 76 M299 60 L340 100 M299 60 L274 78" stroke="#050b1f" stroke-width=".8" fill="none"/>
+        <rect x="262" y="70" width="10" height="7"/>
+      </g>
+      <g fill="#c9a24b"><rect x="136" y="60" width="16" height="3"/><rect x="167" y="58" width="16" height="3"/><rect x="198" y="58" width="16" height="3"/><rect x="229" y="60" width="16" height="3"/></g>
+      <g fill="#f6d77a" opacity=".9"><rect x="86" y="95" width="2" height="2"/><rect x="98" y="95" width="2" height="2"/><rect x="112" y="87" width="2" height="2"/><rect x="128" y="87" width="2" height="2"/><rect x="144" y="79" width="2" height="2"/><rect x="170" y="95" width="2" height="2"/><rect x="190" y="87" width="2" height="2"/><rect x="214" y="87" width="2" height="2"/><rect x="236" y="95" width="2" height="2"/><rect x="258" y="87" width="2" height="2"/><rect x="280" y="95" width="2" height="2"/><rect x="304" y="95" width="2" height="2"/></g>
+      <g fill="none" stroke="#7f95b8" stroke-width=".8" opacity=".55"><path d="M144 54 q8 -10 18 -8 t22 -10"/><path d="M175 52 q8 -8 16 -6"/></g>
+      <g fill="none" stroke="#fff" stroke-width=".7" opacity=".25"><path d="M10 130 q10 -3 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0"/><path d="M0 140 q10 -3 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0"/></g>
+    </svg>
+    <div class="t"><h1>The Titanic</h1><small>Passenger manifest · 10 April 1912</small></div>
+  </div>
+
+  <div id="demoBanner" class="demo hidden">Demo mode: nothing is saved. <a href="#" id="demoReset">Start over</a> · <button class="dbtn" id="demoRevealBtn">Simulate the instructor's reveal</button></div>
+
+  <section id="gJoin" class="panel hidden" style="margin-top:14px">
+    <h2>Board the ship</h2>
+    <p class="muted" style="font-size:16px">Join your class session to receive your passenger list.</p>
+    <label for="gCode">Session code</label><input id="gCode" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
+    <label for="gNick">Nickname (optional: leave blank to stay anonymous)</label><input id="gNick" maxlength="40" autocomplete="off">
+    <button id="gBtnJoin" class="full brass" style="margin-top:14px">Join</button>
+    <div class="err" id="gJoinErr"></div>
+  </section>
+
+  <section id="gMain" class="hidden">
+    <div class="panel" id="intro" style="margin-top:14px">
+      <p>On 15 April 1912 the RMS Titanic sank. Of the passengers in this list of 891, <b>38%</b> survived.</p>
+      <p>For each passenger below, <b>estimate the probability that he or she survived</b>, from 0% to 100%. Move the slider or type a number. Every passenger needs an estimate.</p>
+    </div>
+
+    <div id="vInput">
+      <div id="cards"></div>
+      <div class="err" id="err" style="padding:0 4px"></div>
+    </div>
+
+    <div id="vDone" class="conf hidden"><b>Submitted.</b> <span id="doneInfo"></span><br>
+      <span class="small">You can change your estimates until the instructor reveals the results. Keep this page open: your results will appear here.</span></div>
+
+    <div id="vResult" class="hidden"></div>
+  </section>
+</div>
+<div class="bar hidden" id="bar"><div class="in"><div><span class="cnt" id="cnt">0/10 entered</span><div class="meter"><i id="meter" style="width:0"></i></div></div><button class="brass" id="sub" disabled>Submit</button></div></div>
+
+<script>
+const $ = FRAUD.$, T = TITANIC, P = TITANIC_PASSENGERS, N = P.length;
+let st = null, poll = null, vals = Array(N).fill(null), keyP = null;
+
+FRAUD.setup({ game: "titanic", defaults: T.DEFAULTS });
+$("gBtnJoin").onclick = join;
+$("gNick").addEventListener("keydown", (e) => { if (e.key === "Enter") join(); });
+$("demoReset").onclick = (e) => { e.preventDefault(); FRAUD.forget(); if (st) { try { localStorage.removeItem(draftKey()); } catch (_) {} } location.reload(); };
+$("demoRevealBtn").onclick = async () => { FRAUD.demoReveal(); await refresh(); };
+init();
+
+async function init() {
+  if (FRAUD.DEMO) $("demoBanner").classList.remove("hidden");
+  $("gCode").value = FRAUD.urlCode() || (FRAUD.DEMO ? "DEMO" : "");
+  const s = FRAUD.saved(), want = FRAUD.urlCode();
+  let state = null;
+  if (s && (!want || s.code === want)) state = await FRAUD.resume();
+  if (state) load(state); else { show("gJoin"); (want ? $("gNick") : $("gCode")).focus(); }
+}
+function show(id) { ["gJoin", "gMain"].forEach((s) => $(s).classList.toggle("hidden", s !== id)); window.scrollTo(0, 0); }
+async function join() {
+  $("gJoinErr").textContent = ""; $("gBtnJoin").disabled = true;
+  try { load(await FRAUD.join($("gCode").value.trim(), $("gNick").value.trim())); }
+  catch (e) { $("gJoinErr").textContent = e.message; }
+  finally { $("gBtnJoin").disabled = false; }
+}
+const mySub = () => (st.submissions || []).find((s) => s.kind === "main") || null;
+const draftKey = () => "titanic_draft_" + (st ? st.session.code : "");
+function saveDraft() { try { localStorage.setItem(draftKey(), JSON.stringify(vals)); } catch (_) {} }
+
+function load(state) {
+  st = state;
+  $("who").textContent = st.nickname + " · " + st.session.code;
+  show("gMain");
+  const mine = mySub();
+  let draft = null; try { draft = JSON.parse(localStorage.getItem(draftKey())); } catch (_) {}
+  if (mine && mine.data && T.isValidProbs(mine.data.probs, N)) vals = mine.data.probs.slice();
+  else if (Array.isArray(draft) && draft.length === N) vals = draft.map((x) => (typeof x === "number" && isFinite(x) ? x : null));
+  else vals = Array(N).fill(null);
+  buildCards(); update(); paint();
+  clearInterval(poll); poll = setInterval(refresh, 4000);
+}
+async function refresh() {
+  if (!st || document.hidden && !FRAUD.DEMO) return;
+  try { const s = await FRAUD.rpc("fraud_resume", { p_player: st.player_id, p_token: st.token }); st = s; if (s.session.revealed) paint(); }
+  catch (_) { /* transient: retry on the next tick */ }
+}
+function paint() {
+  const revealed = st.session.revealed, mine = mySub();
+  $("vInput").classList.toggle("hidden", revealed);
+  $("intro").classList.toggle("hidden", revealed);
+  $("bar").classList.toggle("hidden", revealed);
+  $("vDone").classList.toggle("hidden", revealed || !mine);
+  $("vResult").classList.toggle("hidden", !revealed);
+  $("sub").textContent = mine ? "Update" : "Submit";
+  if (mine) $("doneInfo").textContent = "Saved at " + new Date(mine.updated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
+  if (revealed) { clearInterval(poll); showResult(mine); }
+}
+
+// ---------------------------------------------------------------- cards
+function buildCards() {
+  $("cards").innerHTML = P.map((p, i) => {
+    const kin = (n, one, many) => n === 0 ? "none" : n + " " + (n === 1 ? one : many);
+    return `<div class="ticket" data-i="${i}">
+      <div class="hd"><span class="pl">Passenger ${p.label}</span><span>${p.clsText}</span></div>
+      <div class="nm">${FRAUD.esc(p.name)}</div>
+      <dl>
+        <div><dt>Sex</dt><dd>${p.sex === "female" ? "Female" : "Male"}</dd></div>
+        <div><dt>Age</dt><dd>${p.ageText}</dd></div>
+        <div><dt>Fare paid</dt><dd>${p.fareText}</dd></div>
+        <div><dt>Embarked</dt><dd>${p.port}</dd></div>
+        <div><dt>Siblings / spouse</dt><dd>${kin(p.sibsp, "aboard", "aboard")}</dd></div>
+        <div><dt>Parents / children</dt><dd>${kin(p.parch, "aboard", "aboard")}</dd></div>
+      </dl>
+      <div class="ctl"><div class="q">Chance that ${p.label} survived</div>
+        <div class="row"><input type="range" min="0" max="100" step="1" value="50" class="untouched" aria-label="Probability of survival for passenger ${p.label}">
+          <div class="numbox"><input type="number" inputmode="decimal" min="0" max="100" step="1" placeholder="--" aria-label="Percent for passenger ${p.label}"><span>%</span></div></div>
+        <div class="hint">Slide or type a number from 0 to 100.</div></div>
+    </div>`; }).join("");
+  $("cards").querySelectorAll(".ticket").forEach((el) => {
+    const i = +el.dataset.i, r = el.querySelector("input[type=range]"), n = el.querySelector("input[type=number]");
+    const sync = () => { const v = vals[i]; n.value = v == null ? "" : String(v); r.value = v == null ? 50 : v; r.classList.toggle("untouched", v == null); };
+    sync();
+    r.addEventListener("input", () => { vals[i] = +r.value; n.value = vals[i]; r.classList.remove("untouched"); touch(); });
+    n.addEventListener("input", () => {
+      if (n.value.trim() === "") { vals[i] = null; r.classList.add("untouched"); r.value = 50; touch(); return; }
+      let v = Number(n.value); if (!isFinite(v)) return;
+      v = Math.min(100, Math.max(0, Math.round(v * 10) / 10)); vals[i] = v; r.value = Math.round(v); r.classList.remove("untouched"); touch();
+    });
+    n.addEventListener("blur", () => { if (vals[i] != null) n.value = String(vals[i]); });
+  });
+}
+function touch() { $("err").textContent = ""; saveDraft(); update(); }
+function update() {
+  const k = vals.filter((v) => v != null).length, ok = k === N;
+  $("cnt").textContent = `${k}/${N} entered`; $("cnt").className = "cnt" + (ok ? " good" : "");
+  $("meter").style.width = (100 * k / N) + "%"; $("sub").disabled = !ok;
+}
+$("sub").onclick = async () => {
+  if (!T.isValidProbs(vals, N)) return;
+  $("sub").disabled = true; $("err").textContent = "";
+  try { st = await FRAUD.submit(st, "main", { probs: vals.slice() }, null); paint(); $("vDone").scrollIntoView({ behavior: "smooth", block: "center" }); }
+  catch (e) { $("err").textContent = e.message; if (/revealed|locked/i.test(e.message)) refresh(); }
+  finally { update(); }
+};
+
+// ---------------------------------------------------------------- result (the key is loaded only now)
+function loadKey() {
+  if (window.TITANIC_KEY) return Promise.resolve(window.TITANIC_KEY);
+  return new Promise((ok, no) => { const s = document.createElement("script"); s.src = "key.js?v=8"; s.onload = () => ok(window.TITANIC_KEY); s.onerror = () => no(new Error("Could not load the answer key.")); document.head.appendChild(s); });
+}
+async function showResult(mine) {
+  $("vResult").innerHTML = `<div class="panel"><p class="muted">Loading your results...</p></div>`;
+  try { const K = await loadKey(); $("vResult").innerHTML = resultHtml(mine, K); }
+  catch (e) { $("vResult").innerHTML = `<div class="panel"><p class="err">${FRAUD.esc(e.message)} Reload the page to try again.</p></div>`; }
+}
+const f1 = (x) => (Math.round(x * 10) / 10).toFixed(1).replace(/\.0$/, "");
+function resultHtml(mine, K) {
+  const has = mine && mine.data && T.isValidProbs(mine.data.probs, N), est = has ? mine.data.probs : null;
+  const model = P.map((p) => K.BY[p.label].p * 100), actual = P.map((p) => K.BY[p.label].survived);
+  const mae = has ? T.mae(est, model) : null, flat = T.mae(P.map(() => 38), model);
+  const cards = P.map((p, i) => {
+    const gap = has ? est[i] - model[i] : null;
+    return `<div class="ticket"><div class="hd"><span class="pl">Passenger ${p.label}</span><span>${p.clsText}</span></div>
+      <div class="nm">${FRAUD.esc(p.name)} <span style="font-weight:500;font-size:14px;color:var(--tmut)">(${p.sex === "female" ? "female" : "male"}, ${p.ageText})</span></div>
+      <div class="res"><div><b>${has ? f1(est[i]) + "%" : "--"}</b><span>Your estimate</span></div><div><b>${f1(model[i])}%</b><span>Model</span></div>
+        <div><b class="gap ${gap == null ? "" : gap > 0 ? "pos" : "neg"}">${gap == null ? "--" : (gap > 0 ? "+" : "") + f1(gap)}</b><span>Gap (points)</span></div></div>
+      <div class="ctl" style="padding:9px 14px"><span class="out ${actual[i] ? "s" : "d"}">${actual[i] ? "Survived" : "Did not survive"}</span></div></div>`; }).join("");
+  const head = has
+    ? `<div class="panel"><h2>Your result</h2><div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><span class="big">${f1(mae)}</span><span style="font-family:'EB Garamond',Georgia,serif;font-size:18px">percentage points off the model, on average (mean absolute error)</span></div>
+       <p class="muted" style="margin-top:10px">For comparison, guessing 38% for every passenger would have been ${f1(flat)} points off. Lower is closer to the model. Your instructor shows the class ranking.</p></div>`
+    : `<div class="panel"><h2>Results</h2><p>You did not submit estimates before the reveal, so there is no score for you. Follow along with the class discussion.</p></div>`;
+  return head + `<div class="panel"><h2>What the model says</h2>
+    <p>The model is a logistic regression fitted to the 714 passengers whose age is known. It reproduces a pattern from the night itself: women and children were put into the lifeboats first, and class mattered a great deal. Almost every woman in 1st and 2nd class survived, but women in 3rd class had far lower odds, and men of every class had lower odds than women, falling with age and with lower class.</p>
+    <p class="muted" style="font-size:16px">The model gives a probability, not a verdict. Passengers with a low probability sometimes survived and some with a high probability did not. Those cases are what the "gap" and the outcome show.</p></div>` + cards;
+}
+</script>
+</body>
+</html>
