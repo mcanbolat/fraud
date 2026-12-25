@@ -11,6 +11,14 @@ window.FRAUD_CATALOG = [
   { key: "donations", prefix: "TAX", num: "Game 3", topic: "Regression & outliers", title: "Audit the Donors", status: "live",
     blurb: "100 tax returns claim a charitable donation. You can audit five. Which donations are really out of line?" },
   { key: "titanic", prefix: "SHIP", num: "Game 4", topic: "Logistic regression", title: "Titanic", status: "live",
-    blurb: "Ten passengers, one night in April 1912. Estimate each one's chance of surviving." }
+    blurb: "Ten passengers, one night in April 1912. Estimate each one's chance of surviving." },
+  { key: "tree", prefix: "TREE", num: "Game 5", topic: "Classification", title: "Three Questions", status: "live",
+    blurb: "Write a fraud checklist with only three yes/no questions. Will it still work on 1,000 transactions you have not seen?" },
+  { key: "alarm", prefix: "BELL", num: "Game 6", topic: "Rare events & costs", title: "Set the Alarm", status: "live",
+    blurb: "Every check costs money and every missed fraud costs more. Where should a bank's alarm ring?" },
+  { key: "fool", prefix: "HEIST", num: "Game 7", topic: "Unusual behaviour", title: "Fool the Detector", status: "live",
+    blurb: "Play the thief. Plan five purchases on a stolen card and stay under the radar." },
+  { key: "ring", prefix: "RING", num: "Game 8", topic: "Connections", title: "Follow the Links", status: "live",
+    blurb: "Forty insurance claims, and six were staged by one group. Which six would you investigate?" }
 ];
 window.FRAUD_GAMES = window.FRAUD_GAMES || {};

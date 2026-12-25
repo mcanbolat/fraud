@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* auto-refresh when a newer version is published */
+(function(){var V="10";fetch("../../version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){var k="fraud_reload_"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(function(){})})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set the Alarm — Fraud Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../fraud.css?v=10">
+<script src="../../vendor/supabase.js?v=10"></script>
+<script src="../../config.js?v=10"></script>
+<script src="../../fraud.js?v=10"></script>
+<script src="past.js?v=10"></script>
+<script src="model.js?v=10"></script>
+<style>
+  .page{max-width:620px;margin:0 auto;padding:14px 14px 90px}
+  .story{border-left:5px solid var(--gold);background:var(--goldsoft);padding:12px 16px;border-radius:8px}
+  .story p{margin:0 0 8px} .story p:last-child{margin:0}
+  .task{padding:14px}
+  .task h3{margin-bottom:6px}
+  .cost{margin:0 0 8px}
+  .chart{width:100%;touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+  .chart svg{display:block;width:100%;overflow:hidden}
+  .chart text{font:12px Inter,system-ui,sans-serif;fill:var(--muted)}
+  .chart text.pt{font-weight:700;fill:var(--ink)}
+  .ctl{display:flex;gap:8px;align-items:center;margin-top:6px}
+  .ctl input[type=range]{flex:1;min-width:0;padding:0;border:0;background:transparent;accent-color:var(--green);height:34px}
+  .ctl button{width:40px;padding:6px 0;font-size:18px;flex:none}
+  .ctl input[type=number]{width:84px;flex:none}
+  .read{font-weight:700;font-size:16px;text-align:center;margin-top:4px}
+  .read.unset{color:var(--muted);font-weight:500;font-size:14px}
+  .q{margin:12px 0 2px;font-weight:600}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:3px solid var(--gold);padding:10px 14px;z-index:5}
+  .bar .in{max-width:620px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between}
+  .cnt{font-weight:700;font-size:16px}
+  .cnt.good{color:var(--good)}
+  .conf{background:#eef8f1;border:1px solid var(--good);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .dbtn{background:transparent;color:var(--muted);border:1px dashed var(--rule);font-size:12px;padding:4px 10px}
+  .score{font-family:"Fraunces",Georgia,serif;font-size:36px;font-weight:700;line-height:1}
+  .res th,.res td{padding:6px 4px}
+  .key{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:4px}
+</style>
+</head>
+<body>
+<div class="topbar"><a class="brand" href="../../">Fraud Analytics <small>Game 6 · Set the Alarm</small></a><span class="who" id="who"></span></div>
+<div class="page">
+  <div id="demoBanner" class="demo hidden">Demo mode: nothing is saved. <a href="#" id="demoReset">Start over</a> · <button class="dbtn" id="demoRevealBtn">Simulate the instructor's reveal</button></div>
+
+  <section id="gJoin" class="card hidden" style="margin-top:24px">
+    <h2>🔔 Set the Alarm</h2>
+    <p class="muted small">How suspicious is suspicious enough? Join your class session to play.</p>
+    <label for="gCode">Session code</label><input id="gCode" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
+    <label for="gNick">Nickname (optional: leave blank to stay anonymous)</label><input id="gNick" maxlength="40" autocomplete="off">
+    <button id="gBtnJoin" class="full" style="margin-top:14px">Join</button>
+    <div class="err" id="gJoinErr"></div>
+  </section>
+
+  <section id="gMain" class="hidden">
+    <div class="card story">
+      <h2 style="margin:0 0 8px">🔔 Set the Alarm</h2>
+      <p>A bank's computer gives every transaction a <b>risk score from 0 to 100</b>. You decide where the alarm rings: every transaction with a score <b>at or above your line</b> is checked by a person.</p>
+      <p>Of <b>2,000</b> transactions last month, <b>40</b> were fraud. The pictures below show last month's scores. Note that the two panels have <b>different height scales</b>.</p>
+    </div>
+
+    <div id="vInput">
+      <div class="card task">
+        <h3>Task 1</h3>
+        <p class="cost">Checking costs <b>$10</b> per alarm; a missed fraud costs <b>$500</b>. <b>Where do you set the alarm?</b></p>
+        <div class="chart" id="c1"></div>
+        <div class="ctl"><button class="ghost" data-step="-1" data-k="t1" aria-label="Lower the line by 1">−</button><input type="range" id="t1" min="0" max="101" step="1" value="50" aria-label="Task 1 alarm line"><button class="ghost" data-step="1" data-k="t1" aria-label="Raise the line by 1">+</button></div>
+        <div class="read" id="r1" aria-live="polite"></div>
+      </div>
+      <div class="card task">
+        <h3>Task 2</h3>
+        <p class="cost">Now checking costs <b>$100</b> per alarm (a specialist is needed); a missed fraud still costs <b>$500</b>. <b>Where do you set the alarm?</b></p>
+        <div class="chart" id="c2"></div>
+        <div class="ctl"><button class="ghost" data-step="-1" data-k="t2" aria-label="Lower the line by 1">−</button><input type="range" id="t2" min="0" max="101" step="1" value="50" aria-label="Task 2 alarm line"><button class="ghost" data-step="1" data-k="t2" aria-label="Raise the line by 1">+</button></div>
+        <div class="read" id="r2" aria-live="polite"></div>
+      </div>
+      <div class="card task">
+        <h3>Task 3</h3>
+        <p class="q" id="qg" style="margin-top:0"></p>
+        <div class="ctl"><input type="range" id="gr" min="0" max="100" step="1" value="50" aria-label="Chance it is fraud, slider"><input type="number" id="g" min="0" max="100" step="1" inputmode="decimal" placeholder="%" aria-label="Chance it is fraud, percent"></div>
+        <p class="q">Your colleague's system flags <b>nobody at all</b>. What % of transactions does it get right?</p>
+        <div class="ctl"><input type="range" id="ar" min="0" max="100" step="1" value="50" aria-label="Colleague's system, slider"><input type="number" id="a" min="0" max="100" step="1" inputmode="decimal" placeholder="%" aria-label="Colleague's system, percent right"></div>
+      </div>
+      <div class="err" id="err" style="padding:0 4px"></div>
+    </div>
+
+    <div id="vDone" class="conf hidden"><b>✔ Submitted.</b> <span id="doneInfo"></span><br>
+      <span class="small">You can change your answers until the instructor reveals the results. Keep this page open: your results will appear here.</span></div>
+
+    <div id="vResult" class="hidden"></div>
+  </section>
+</div>
+<div class="bar hidden" id="bar"><div class="in"><span class="cnt" id="cnt">0/4 answered</span><button id="sub" disabled>Submit</button></div></div>
+
+<script>
+const $ = FRAUD.$, M = ALARM, PAST = ALARM_PAST, NEVER = M.NEVER;
+const BLUE = "#0072B2", ORANGE = "#D55E00";
+let st = null, poll = null, keyLoading = null;
+const val = { t1: null, t2: null, g: null, a: null };      // null = not touched yet
+const usd = (n) => "$" + Number(n).toLocaleString("en-US");
+const pct = (x) => x == null ? "–" : (x * 100 > 0 && x * 100 < 10 ? +(x * 100).toFixed(1) : Math.round(x * 100)) + "%";
+const lineText = (t) => t >= NEVER ? "Never ring" : `score ${t} or higher`;
+
+FRAUD.setup({ game: "alarm", defaults: M.DEFAULTS });
+$("gBtnJoin").onclick = join;
+$("gNick").addEventListener("keydown", (e) => { if (e.key === "Enter") join(); });
+$("demoReset").onclick = (e) => { e.preventDefault(); FRAUD.forget(); location.reload(); };
+$("demoRevealBtn").onclick = async () => { FRAUD.demoReveal(); await refresh(); };
+init();
+
+async function init() {
+  if (FRAUD.DEMO) $("demoBanner").classList.remove("hidden");
+  $("gCode").value = FRAUD.urlCode() || (FRAUD.DEMO ? "DEMO" : "");
+  const s = FRAUD.saved(), want = FRAUD.urlCode();
+  let state = null;
+  if (s && (!want || s.code === want)) state = await FRAUD.resume();
+  if (state) load(state);
+  else { show("gJoin"); (want ? $("gNick") : $("gCode")).focus(); }
+}
+function show(id) { ["gJoin", "gMain"].forEach((s) => $(s).classList.toggle("hidden", s !== id)); window.scrollTo(0, 0); }
+async function join() {
+  $("gJoinErr").textContent = ""; $("gBtnJoin").disabled = true;
+  try { load(await FRAUD.join($("gCode").value.trim(), $("gNick").value.trim())); }
+  catch (e) { $("gJoinErr").textContent = e.message; }
+  finally { $("gBtnJoin").disabled = false; }
+}
+const mySub = () => (st.submissions || []).find((s) => s.kind === "main") || null;
+
+function load(state) {
+  st = state;
+  $("who").textContent = st.nickname + " · " + st.session.code;
+  show("gMain");
+  const mine = mySub(), d = mine && M.clean(mine.data);
+  if (d) Object.assign(val, d);
+  syncAll(); paint();
+  clearInterval(poll); poll = setInterval(refresh, 4000);
+}
+async function refresh() {
+  if (!st || document.hidden && !FRAUD.DEMO) return;
+  try { const s = await FRAUD.rpc("fraud_resume", { p_player: st.player_id, p_token: st.token }); st = s; if (s.session.revealed) paint(); }
+  catch (_) { /* transient: retry on the next tick */ }
+}
+function paint() {
+  const revealed = st.session.revealed, mine = mySub();
+  $("vInput").classList.toggle("hidden", revealed);
+  $("bar").classList.toggle("hidden", revealed);
+  $("vDone").classList.toggle("hidden", revealed || !mine);
+  $("vResult").classList.toggle("hidden", !revealed);
+  $("sub").textContent = mine ? "Update" : "Submit";
+  if (mine) $("doneInfo").textContent = "Saved at " + new Date(mine.updated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
+  if (revealed) showResult(); else drawInputs();
+}
+
+// ---------------------------------------------------------------- histogram
+// Two stacked panels (honest, fraud), one bar per score, separate height scales.
+// lines: [{t, color, dash}] drawn across both panels. Returns the x scale for dragging.
+function histogram(box, rows, lines) {
+  const W = Math.max(240, box.clientWidth), L = 30, R = 12, T1 = 20, H1 = 96, T2 = T1 + H1 + 28, H2 = 66, H = T2 + H2 + 36;
+  const X = (s) => L + (W - L - R) * s / NEVER, bw = (W - L - R) / NEVER;
+  const count = [new Array(101).fill(0), new Array(101).fill(0)];
+  rows.forEach(([s, y]) => count[y][s]++);
+  let titles = "";
+  const panel = (y, top, h, color, title) => {
+    const step = y ? 1 : 10, max = Math.ceil(Math.max(...count[y]) / step) * step, tick = y ? 1 : Math.max(10, Math.ceil(max / 30) * 10);
+    titles += `<text class="pt" x="0" y="${top - 7}" style="paint-order:stroke;stroke:#fff;stroke-width:4px"><tspan style="fill:${color}">■</tspan> ${title}</text>`;
+    let o = "";
+    for (let v = 0; v <= max; v += tick) { const yy = top + h - h * v / max; o += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#e4e8e4"/><text x="${L - 5}" y="${yy + 4}" text-anchor="end">${v}</text>`; }
+    count[y].forEach((n, s) => { if (n) o += `<rect x="${X(s).toFixed(2)}" y="${(top + h - h * n / max).toFixed(2)}" width="${Math.max(1, bw - 0.6).toFixed(2)}" height="${(h * n / max).toFixed(2)}" fill="${color}"/>`; });
+    return o;
+  };
+  let o = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Last or this month's risk scores: honest and fraud transactions">`;
+  if (lines.length === 1 && lines[0].shade) o += `<rect x="${X(lines[0].t)}" y="${T1}" width="${W - R - X(lines[0].t)}" height="${T2 + H2 - T1}" fill="#f2b632" opacity=".14"/>`;
+  o += panel(0, T1, H1, BLUE, `Honest transactions (${rows.filter((r) => !r[1]).length.toLocaleString("en-US")})`);
+  o += panel(1, T2, H2, ORANGE, `Fraud (${rows.filter((r) => r[1]).length}), taller scale`);
+  for (let s = 0; s <= 100; s += 20) o += `<text x="${X(s + 0.5)}" y="${T2 + H2 + 15}" text-anchor="middle">${s}</text>`;
+  o += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">Risk score (bar height = number of transactions)</text>`;
+  lines.forEach((l) => { const x = X(l.t);
+    o += `<line x1="${x}" x2="${x}" y1="${T1 - 4}" y2="${T2 + H2}" stroke="${l.color}" stroke-width="2.5" ${l.dash ? 'stroke-dasharray="6 4"' : ""}/>`;
+    if (l.shade) o += `<rect x="${x - 7}" y="${T2 + H2 - 5}" width="14" height="10" rx="4" fill="${l.color}"/>`; });
+  box.innerHTML = o + titles + "</svg>";      // titles last, so a line never strikes through them
+  return { L, R, W };
+}
+const scales = {};
+function drawInput(n) {
+  const k = "t" + n;
+  scales[k] = histogram($("c" + n), PAST, val[k] == null ? [] : [{ t: val[k], color: "#18201d", shade: true }]);
+  $("r" + n).textContent = val[k] == null ? "Not set yet: tap or drag on the picture, or use the slider" : val[k] >= NEVER ? "Line past 100: the alarm never rings" : `Alarm rings at ${lineText(val[k])}`;
+  $("r" + n).className = "read" + (val[k] == null ? " unset" : "");
+}
+function drawInputs() { drawInput(1); drawInput(2); }
+
+// drag or tap on the picture; a vertical swipe still scrolls the page
+[1, 2].forEach((n) => {
+  const box = $("c" + n), k = "t" + n; let down = null, dragging = false;
+  const at = (e) => { const s = scales[k], x = e.clientX - box.getBoundingClientRect().left; return Math.max(0, Math.min(NEVER, Math.round((x - s.L) / (s.W - s.L - s.R) * NEVER))); };
+  box.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY }; dragging = false; });
+  box.addEventListener("pointermove", (e) => {
+    if (!down) return;
+    if (!dragging && Math.abs(e.clientX - down.x) > 4 && Math.abs(e.clientX - down.x) > Math.abs(e.clientY - down.y)) { dragging = true; try { box.setPointerCapture(e.pointerId); } catch (_) {} }
+    if (dragging) set(k, at(e));
+  });
+  box.addEventListener("pointerup", (e) => { if (down && (dragging || Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8)) set(k, at(e)); down = null; });
+  box.addEventListener("pointercancel", () => { down = null; });
+  const sl = $(k);
+  ["input", "change", "pointerup", "keyup"].forEach((ev) => sl.addEventListener(ev, (e) => { if (ev === "keyup" && !/Arrow|Home|End|Page/.test(e.key)) return; set(k, +sl.value); }));
+});
+document.querySelectorAll("button[data-step]").forEach((b) => b.onclick = () => {
+  const k = b.dataset.k; set(k, Math.max(0, Math.min(NEVER, val[k] == null ? +$(k).value : val[k] + Number(b.dataset.step))));
+});
+["g", "a"].forEach((k) => {
+  const sl = $(k + "r"), num = $(k);
+  ["input", "change", "pointerup"].forEach((ev) => sl.addEventListener(ev, () => { val[k] = +sl.value; num.value = sl.value; update(); }));
+  num.addEventListener("input", () => { const v = num.value === "" ? NaN : Number(num.value); val[k] = isFinite(v) && v >= 0 && v <= 100 ? v : null; if (val[k] != null) sl.value = v; update(); });
+});
+
+function set(k, v) { val[k] = v; $(k).value = v; drawInput(+k[1]); update(); }
+function syncAll() {
+  if (val.t1 != null) $("t1").value = val.t1;
+  if (val.t2 != null) $("t2").value = val.t2;
+  ["g", "a"].forEach((k) => { if (val[k] != null) { $(k).value = val[k]; $(k + "r").value = val[k]; } });
+  update();
+}
+function update() {
+  const t = val.t1, q = "when the alarm rings, what is the chance that it really is fraud?";
+  $("qg").innerHTML = t == null ? `At the line you chose in task 1, ${q}` : t >= NEVER ? `Your task 1 line never rings. Suppose it rang for the very highest scores: ${q}` : `At the line you chose in task 1 (<b>${lineText(t)}</b>), ${q}`;
+  const n = Object.values(val).filter((v) => v != null).length;
+  $("cnt").textContent = `${n}/4 answered`; $("cnt").className = "cnt" + (n === 4 ? " good" : "");
+  $("sub").disabled = n !== 4;
+}
+$("sub").onclick = async () => {
+  const data = M.clean(val);
+  if (!data) { $("err").textContent = "Answer all four questions first."; return; }
+  $("sub").disabled = true; $("err").textContent = "";
+  try { st = await FRAUD.submit(st, "main", data, null); paint(); $("vDone").scrollIntoView({ behavior: "smooth", block: "center" }); }
+  catch (e) { $("err").textContent = e.message; if (/revealed|locked/i.test(e.message)) refresh(); }
+  finally { update(); }
+};
+
+// ---------------------------------------------------------------- result
+// this month's data is fetched only after the reveal
+function loadKey() {
+  if (window.ALARM_NOW) return Promise.resolve();
+  if (!keyLoading) keyLoading = new Promise((ok, bad) => {
+    const s = document.createElement("script"); s.src = "key.js?v=10"; s.onload = ok;
+    s.onerror = () => { keyLoading = null; s.remove(); bad(new Error("load")); };
+    document.head.appendChild(s);
+  });
+  return keyLoading;
+}
+async function showResult() {
+  clearInterval(poll);
+  try { await loadKey(); }
+  catch (_) { $("vResult").innerHTML = `<div class="card">Could not load the results. Retrying…</div>`; setTimeout(showResult, 3000); return; }
+  const mine = mySub(), d = mine && M.clean(mine.data);
+  $("vResult").innerHTML = resultHtml(d);
+  drawResult(d);
+}
+function taskResult(n, check, d) {
+  const best = M.best(ALARM_NOW, M.MISS, check), title = `Task ${n}: checking costs $${check}`;
+  let own = null; if (d) { own = M.confusion(ALARM_NOW, d["t" + n]); own.cost = M.cost(ALARM_NOW, d["t" + n], M.MISS, check); }
+  const row = (label, f) => `<tr><td>${label}</td>${own ? `<td>${f(own)}</td>` : ""}<td>${f(best)}</td></tr>`;
+  return `<div class="card task"><h3>${title}</h3>
+    ${own ? `<div><span class="score">${usd(own.cost)}</span> <span class="muted">your cost this month${own.cost === best.cost ? ": the best possible!" : `, ${usd(own.cost - best.cost)} more than the best line`}</span></div>` : ""}
+    <table class="res" style="margin-top:8px"><tr><th></th>${own ? "<th>Your line</th>" : ""}<th>Best line</th></tr>
+    ${row("Line (score)", (c) => c.t >= NEVER ? "never" : c.t)}${row("Cost", (c) => usd(c.cost))}${row("Alarms", (c) => c.alarms)}${row("Frauds caught (of 40)", (c) => c.tp)}${row("False alarms", (c) => c.fp)}</table>
+    <div class="chart" id="rc${n}" style="margin-top:10px;cursor:default"></div>
+    <div class="key">${own ? "<span>Solid black line: yours</span>" : ""}<span style="color:#00533e;font-weight:700">Dashed green line: best</span></div>
+    <p class="small muted" style="margin:6px 0 0">An alarm is worth it when the chance of fraud × $500 is more than $${check}, that is, when the chance is above <b>${pct(M.breakEven(M.MISS, check))}</b>.</p></div>`;
+}
+function resultHtml(d) {
+  const nobody = M.confusion(ALARM_NOW, NEVER);
+  let h = `<div class="card"><h2>${d ? "Your results on this month's transactions" : "The instructor has revealed the results"}</h2>
+    <p style="margin:0">${d ? "Your lines were applied to a <b>new month</b>: again 2,000 transactions, 40 of them fraud." : "You did not submit before the reveal, so there is no score for you. Here are the answers for a new month of 2,000 transactions, 40 of them fraud."}</p></div>`;
+  h += taskResult(1, M.CHECK1, d) + taskResult(2, M.CHECK2, d);
+  const own = d ? M.confusion(ALARM_NOW, d.t1) : M.best(ALARM_NOW, M.MISS, M.CHECK1);
+  h += `<div class="card"><h3>When the alarm rings</h3>` + (own.alarms
+    ? `<p style="margin:0">At ${d ? "your" : "the best"} task 1 line, <b>${own.alarms}</b> alarm${own.alarms === 1 ? "" : "s"} rang and <b>${own.tp}</b> ${own.tp === 1 ? "was" : "were"} fraud. So the chance that an alarm really is fraud was <b>${pct(own.precision)}</b>${d ? `. You guessed <b>${+d.g}%</b>` : ""}.</p>
+       <p class="small muted" style="margin-bottom:0">Honest transactions outnumber frauds 49 to 1, so even a small share of them raising the alarm swamps the real frauds.</p>`
+    : `<p style="margin:0">Your task 1 line never rang, so there were no alarms to be right or wrong about${d ? ` (you guessed <b>${+d.g}%</b>)` : ""}.</p>`) + `</div>`;
+  h += `<div class="card"><h3>The colleague who flags nobody</h3>
+    <p style="margin:0">It is right <b>${pct(nobody.accuracy)}</b> of the time${d ? ` (you said <b>${+d.a}%</b>)` : ""}, and it catches <b>no fraud at all</b>. It costs ${usd(M.cost(ALARM_NOW, NEVER, M.MISS, M.CHECK1))}.</p>
+    <p style="margin-bottom:0"><b>Accuracy is a bad score when fraud is rare.</b> Judge an alarm by what it costs, how many frauds it catches and how often it is right when it rings.</p></div>`;
+  return h;
+}
+function drawResult(d) {
+  [[1, M.CHECK1], [2, M.CHECK2]].forEach(([n, check]) => {
+    const lines = [{ t: M.best(ALARM_NOW, M.MISS, check).t, color: "#00533e", dash: true }];
+    if (d) lines.unshift({ t: d["t" + n], color: "#18201d" });
+    if ($("rc" + n)) histogram($("rc" + n), ALARM_NOW, lines);
+  });
+}
+
+let lastW = window.innerWidth, rz = null;
+window.addEventListener("resize", () => {
+  if (window.innerWidth === lastW) return; lastW = window.innerWidth;
+  clearTimeout(rz); rz = setTimeout(() => { if (!st) return; if (st.session.revealed) { const m = mySub(); if (window.ALARM_NOW) drawResult(m && M.clean(m.data)); } else drawInputs(); }, 150);
+});
+</script>
+</body>
+</html>

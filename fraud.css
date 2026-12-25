@@ -57,3 +57,5 @@ tr.total td{font-weight:700;border-top:2px solid var(--ink)}
 .scroll{overflow-x:auto}
 .goal{border-left:5px solid var(--gold);background:var(--goldsoft);padding:10px 14px;border-radius:8px}
 .hl{background:var(--goldsoft)}
+
+button.dbtn:hover{background:var(--soft);color:var(--ink)}

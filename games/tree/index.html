@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* auto-refresh when a newer version is published */
+(function(){var V="10";fetch("../../version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){var k="fraud_reload_"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(function(){})})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Questions — Fraud Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../fraud.css?v=10">
+<script src="../../vendor/supabase.js?v=10"></script>
+<script src="../../config.js?v=10"></script>
+<script src="../../fraud.js?v=10"></script>
+<script src="train.js?v=10"></script>
+<script src="model.js?v=10"></script>
+<style>
+  .page{max-width:620px;margin:0 auto;padding:14px 14px 100px}
+  @media (min-width:900px){.page{max-width:1040px}.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}}
+  .story{border-left:5px solid var(--gold);background:var(--goldsoft);padding:12px 16px;border-radius:8px}
+  .story p{margin:0 0 8px} .story p:last-child{margin:0}
+  .page .card{padding:14px}
+  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+  .tabs button{background:var(--soft);color:var(--ink);border:1px solid var(--rule);padding:8px 4px;font-size:13px;line-height:1.25}
+  .tabs button small{display:block;font-weight:500;font-size:11px}
+  .tabs button.on{background:var(--goldsoft);border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+  .cutrow{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:10px;align-items:center}
+  .cutrow input[type=range]{padding:0;border:0;accent-color:var(--green);height:34px}
+  .hint svg{display:block;width:100%;max-width:440px;height:auto;margin:8px auto 0}
+  .legend{display:flex;gap:14px;font-size:12.5px;flex-wrap:wrap;margin-top:4px}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:3px solid var(--gold);padding:10px 14px;z-index:5}
+  .bar .in{max-width:620px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between}
+  .cnt{font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+  .conf{background:#eef8f1;border:1px solid var(--good);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .dbtn{background:transparent;color:var(--muted);border:1px dashed var(--rule);font-size:12px;padding:4px 10px}
+  .score{font-family:"Fraunces",Georgia,serif;font-size:38px;font-weight:700;line-height:1.1}
+  .scores{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}
+  .scores>div{border:1px solid var(--rule);border-radius:10px;padding:8px}
+  ol.list{margin:8px 0;padding-left:20px}
+</style>
+</head>
+<body>
+<div class="topbar"><a class="brand" href="../../">Fraud Analytics <small>Game 5 · Three Questions</small></a><span class="who" id="who"></span></div>
+<div class="page">
+  <div id="demoBanner" class="demo hidden">Demo mode: nothing is saved. <a href="#" id="demoReset">Start over</a> · <button class="dbtn" id="demoRevealBtn">Simulate the instructor's reveal</button></div>
+
+  <section id="gJoin" class="card hidden" style="margin-top:24px;max-width:560px;margin-left:auto;margin-right:auto">
+    <h2>✅ Three Questions</h2>
+    <p class="muted small">Can a three-question checklist catch fraud? Join your class session to play.</p>
+    <label for="gCode">Session code</label><input id="gCode" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
+    <label for="gNick">Nickname (optional: leave blank to stay anonymous)</label><input id="gNick" maxlength="40" autocomplete="off">
+    <button id="gBtnJoin" class="full" style="margin-top:14px">Join</button>
+    <div class="err" id="gJoinErr"></div>
+  </section>
+
+  <section id="gMain" class="hidden">
+    <div class="card story">
+      <h2 style="margin:0 0 8px">✅ Three Questions</h2>
+      <p>Your bank's fraud desk has <b>200 referred transactions</b> already investigated: we know which were fraud. You may write a checklist with <b>only three yes/no questions</b>.</p>
+      <p>Then it will be used on <b>1,000 new transactions</b> you have not seen.</p>
+    </div>
+
+    <div id="vDone" class="conf hidden"><b>✔ Submitted.</b> <span id="doneInfo"></span><br>
+      <span class="small">You can change your checklist until the instructor reveals the results. Keep this page open: your score will appear here.</span></div>
+
+    <div id="vInput">
+      <div class="cols">
+        <div class="card">
+          <div class="tabs" id="tabs"></div>
+          <p class="small" style="margin:0" id="who2"></p>
+          <label for="feat">Ask about</label><select id="feat"></select>
+          <div id="cutBox">
+            <label for="cutR" id="cutLab">Yes if less than</label>
+            <div class="cutrow"><input type="range" id="cutR" aria-label="Cut value slider"><input type="number" id="cutN" inputmode="decimal" step="any" aria-label="Cut value"></div>
+          </div>
+          <div class="hint" id="hint"></div>
+        </div>
+        <div class="card">
+          <h3>Your checklist</h3>
+          <div id="tree"></div>
+          <p class="center" style="margin:12px 0 0"><span class="muted">Correct on the 200:</span> <span class="score" id="acc">–</span></p>
+          <p class="small muted center" style="margin:4px 0 0">Each end group is called FRAUD if more than half of its cases were fraud. Tap a question to edit it.</p>
+        </div>
+      </div>
+      <div class="err" id="err" style="padding:0 4px"></div>
+    </div>
+
+    <div id="vResult" class="hidden"></div>
+  </section>
+</div>
+<div class="bar hidden" id="bar"><div class="in"><span class="cnt" id="cnt">Correct: –</span><button id="sub" disabled>Submit</button></div></div>
+
+<script>
+const $ = FRAUD.$, M = TREEGAME, TRAIN = window.TREE_TRAIN, FEAT = M.FEAT;
+let st = null, poll = null, cur = 0, q = [null, null, null], keyLoading = false;
+const css = document.createElement("style"); css.textContent = M.CSS; document.head.appendChild(css);
+const pct = (x) => Math.round(x * 100) + "%";
+
+// slider ranges from the 200 cases
+const RANGE = {};
+M.F.forEach((f, j) => {
+  if (f === "online") return;
+  const v = TRAIN.map((r) => r[j]);
+  RANGE[f] = f === "hour" ? { lo: 1, hi: 23 } : { lo: Math.max(1, Math.floor(Math.min(...v))), hi: Math.ceil(Math.max(...v)) };
+});
+const snap = (f, c) => f === "amount" && c < 20 ? Math.round(c * 10) / 10 : Math.round(c);
+const toCut = (f, s) => { const r = RANGE[f]; return snap(f, FEAT[f].log ? r.lo * Math.pow(r.hi / r.lo, s / 1000) : r.lo + (r.hi - r.lo) * s / 1000); };
+const toSlider = (f, c) => { const r = RANGE[f], x = Math.min(r.hi, Math.max(r.lo, c)); return Math.round(1000 * (FEAT[f].log ? Math.log(x / r.lo) / Math.log(r.hi / r.lo) : (x - r.lo) / (r.hi - r.lo))); };
+
+FRAUD.setup({ game: "tree", defaults: {} });
+$("gBtnJoin").onclick = join;
+$("gNick").addEventListener("keydown", (e) => { if (e.key === "Enter") join(); });
+$("demoReset").onclick = (e) => { e.preventDefault(); FRAUD.forget(); location.reload(); };
+$("demoRevealBtn").onclick = async () => { FRAUD.demoReveal(); await refresh(); };
+init();
+
+async function init() {
+  if (FRAUD.DEMO) $("demoBanner").classList.remove("hidden");
+  $("gCode").value = FRAUD.urlCode() || (FRAUD.DEMO ? "DEMO" : "");
+  const s = FRAUD.saved(), want = FRAUD.urlCode();
+  let state = null;
+  if (s && (!want || s.code === want)) state = await FRAUD.resume();
+  if (state) load(state);
+  else { show("gJoin"); (want ? $("gNick") : $("gCode")).focus(); }
+}
+function show(id) { ["gJoin", "gMain"].forEach((s) => $(s).classList.toggle("hidden", s !== id)); window.scrollTo(0, 0); }
+async function join() {
+  $("gJoinErr").textContent = ""; $("gBtnJoin").disabled = true;
+  try { load(await FRAUD.join($("gCode").value.trim(), $("gNick").value.trim())); }
+  catch (e) { $("gJoinErr").textContent = e.message; }
+  finally { $("gBtnJoin").disabled = false; }
+}
+const mySub = () => (st.submissions || []).find((s) => s.kind === "main") || null;
+const myClean = () => { const s = mySub(); return s ? M.clean(s.data) : null; };
+
+function load(state) {
+  st = state;
+  $("who").textContent = st.nickname + " · " + st.session.code;
+  show("gMain");
+  const mine = myClean(); if (mine) q = mine.q.slice();
+  draw(); paint();
+  clearInterval(poll); poll = setInterval(refresh, 4000);
+}
+async function refresh() {
+  if (!st || document.hidden && !FRAUD.DEMO) return;
+  try { const s = await FRAUD.rpc("fraud_resume", { p_player: st.player_id, p_token: st.token }); st = s; if (s.session.revealed) paint(); }
+  catch (_) { /* transient: retry on the next tick */ }
+}
+function paint() {
+  const revealed = st.session.revealed, mine = mySub();
+  $("vInput").classList.toggle("hidden", revealed);
+  $("bar").classList.toggle("hidden", revealed);
+  $("vDone").classList.toggle("hidden", revealed || !mine);
+  $("vResult").classList.toggle("hidden", !revealed);
+  $("sub").textContent = mine ? "Update" : "Submit";
+  if (mine) $("doneInfo").textContent = "Saved at " + new Date(mine.updated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
+  if (revealed) loadKey();
+}
+
+// ---------------------------------------------------------------- editor
+// the cases that reach question i
+function groupOf(i) {
+  if (i === 0) return TRAIN;
+  if (!q[0]) return [];
+  return TRAIN.filter((r) => M.yes(q[0], r) === (i === 1));
+}
+function defaultCut(f, rows) {
+  if (f === "online") return 0.5;
+  const v = rows.map((r) => r[M.F.indexOf(f)]).sort((a, b) => a - b);
+  return v.length ? Math.max(RANGE[f].lo, snap(f, v[Math.floor(v.length / 2)])) : RANGE[f].lo;
+}
+function draw() { drawTabs(); drawEditor(); drawLive(); }
+function drawTabs() {
+  const names = [["Question 1", "all cases"], ["Question 2", "if Q1 = Yes"], ["Question 3", "if Q1 = No"]];
+  $("tabs").innerHTML = names.map(([a, b], i) => `<button data-i="${i}" class="${i === cur ? "on" : ""}" aria-pressed="${i === cur}">${a}<small>${b}</small></button>`).join("");
+  $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { cur = +b.dataset.i; draw(); });
+}
+function drawEditor() {
+  const x = q[cur], locked = cur > 0 && !q[0];
+  $("who2").textContent = locked ? "Choose question 1 first." : cur === 0 ? "Splits all 200 cases." : `Applies only to the ${groupOf(cur).length} cases that answered ${cur === 1 ? "Yes" : "No"} to question 1.`;
+  $("feat").innerHTML = `<option value="">${cur === 0 ? "Choose what to ask…" : "No question (stop here)"}</option>` +
+    M.F.map((f) => `<option value="${f}">${f === "online" ? "Is it an online purchase?" : FEAT[f].label}</option>`).join("");
+  $("feat").value = x ? x.f : ""; $("feat").disabled = locked;
+  const num = x && x.f !== "online";
+  $("cutBox").classList.toggle("hidden", !num);
+  if (num) {
+    $("cutLab").textContent = x.f === "hour" ? "Yes if the hour is before" : "Yes if less than";
+    $("cutR").min = 0; $("cutR").max = 1000; $("cutR").step = 1;
+    $("cutR").value = toSlider(x.f, x.c); $("cutN").value = x.c;
+  }
+}
+$("feat").onchange = () => {
+  const f = $("feat").value;
+  q[cur] = f ? { f, c: defaultCut(f, groupOf(cur).length ? groupOf(cur) : TRAIN) } : null;
+  if (!q[0]) q = [null, null, null];
+  drawEditor(); drawLive();
+};
+$("cutR").oninput = () => { const x = q[cur]; if (!x) return; x.c = toCut(x.f, +$("cutR").value); $("cutN").value = x.c; drawLive(); };
+$("cutN").oninput = () => {
+  const x = q[cur], v = parseFloat($("cutN").value); if (!x || !isFinite(v) || v < 0 || v > 1e7) return;
+  x.c = v; $("cutR").value = toSlider(x.f, v); drawLive();
+};
+$("cutN").onchange = () => { if (q[cur]) $("cutN").value = q[cur].c; };
+
+function drawLive() {
+  const e = M.evaluate(q, TRAIN);
+  $("tree").innerHTML = M.treeHtml(e.tree, { cur, click: true });
+  $("tree").querySelectorAll("button[data-qi]").forEach((b) => b.onclick = () => { cur = +b.dataset.qi; draw(); $("feat").scrollIntoView({ behavior: "smooth", block: "center" }); });
+  $("acc").textContent = q[0] ? pct(e.train) : "–";
+  $("cnt").textContent = "Correct on the 200: " + (q[0] ? pct(e.train) : "–");
+  $("sub").disabled = !q[0];
+  $("hint").innerHTML = hintHtml();
+}
+
+// mirrored histogram of the chosen feature in the current group: fraud up, not fraud down
+function hintHtml() {
+  const x = q[cur]; if (!x || (cur > 0 && !q[0])) return "";
+  const rows = groupOf(cur), j = M.F.indexOf(x.f);
+  if (!rows.length) return `<p class="small muted">No cases in this group.</p>`;
+  const W = 320, H = 150, L = 4, R = 4, mid = 75, half = 52;
+  let bins, pos, ticks = [];
+  if (x.f === "online") { bins = 2; pos = (v) => v >= 0.5 ? 0 : 1; }
+  else {
+    const g = RANGE[x.f], log = FEAT[x.f].log;
+    const t = (v) => { const c = Math.min(g.hi, Math.max(g.lo, v)); return log ? Math.log(c / g.lo) / Math.log(g.hi / g.lo) : c / 24; };
+    bins = 24; pos = (v) => x.f === "hour" ? v : Math.min(bins - 1, Math.floor(t(v) * bins));
+    const at = (v) => L + t(v) * (W - L - R);
+    ticks = (x.f === "hour" ? [0, 6, 12, 18] : [1, 10, 100, 1000, 10000].filter((v) => v >= g.lo && v <= g.hi)).map((v) => [at(v), v >= 1000 ? v / 1000 + "k" : (x.f === "amount" ? "$" : "") + v]);
+    ticks.cut = at(x.c);
+  }
+  const fr = new Array(bins).fill(0), ok = new Array(bins).fill(0);
+  rows.forEach((r) => (r[5] ? fr : ok)[pos(r[j])]++);
+  const max = Math.max(1, ...fr, ...ok), bw = (W - L - R) / bins, gap = x.f === "online" ? 30 : 1;
+  let s = `<line x1="${L}" y1="${mid}" x2="${W - R}" y2="${mid}" stroke="#777"/>`;
+  for (let i = 0; i < bins; i++) {
+    const hf = fr[i] / max * half, ho = ok[i] / max * half, X = L + i * bw + gap / 2;
+    if (fr[i]) s += `<rect x="${X}" y="${mid - hf}" width="${bw - gap}" height="${hf}" fill="#D55E00"/>`;
+    if (ok[i]) s += `<rect x="${X}" y="${mid + 1}" width="${bw - gap}" height="${ho}" fill="#0072B2"/>`;
+    if (x.f === "online") s += `<text x="${X + (bw - gap) / 2}" y="${mid - hf - 5}" text-anchor="middle">${fr[i]} fraud</text><text x="${X + (bw - gap) / 2}" y="${mid + ho + 14}" text-anchor="middle">${ok[i]} not fraud</text><text x="${X + (bw - gap) / 2}" y="${H + 8}" text-anchor="middle" font-weight="700">${i ? "In person (No)" : "Online (Yes)"}</text>`;
+  }
+  if (x.f !== "online") {
+    s += ticks.map(([X, l]) => `<text x="${X}" y="${H - 2}" text-anchor="${X < 12 ? "start" : "middle"}" fill="#5d6762">${l}</text>`).join("");
+    s += `<line x1="${ticks.cut}" y1="14" x2="${ticks.cut}" y2="132" stroke="#18201d" stroke-width="2" stroke-dasharray="5 3"/>`;
+    const left = ticks.cut > W / 2;
+    s += `<text x="${ticks.cut + (left ? -5 : 5)}" y="11" text-anchor="${left ? "end" : "start"}" font-weight="700">${left ? "◀ Yes side" : "cut ▸ No side"}</text>`;
+    s += `<text x="${L}" y="27" fill="#a94a00" font-weight="700">fraud ▲</text><text x="${L}" y="128" fill="#005a8c" font-weight="700">not fraud ▼</text>`;
+  }
+  const below = rows.filter((r) => M.yes(x, r)), above = rows.filter((r) => !M.yes(x, r));
+  const sh = (a) => a.length ? `${a.filter((r) => r[5]).length} of ${a.length} fraud` : "no cases";
+  return `<svg viewBox="0 -4 ${W} ${H + 18}" font-size="11.5" role="img" aria-label="Fraud and not fraud cases by ${FEAT[x.f].short}">${s}</svg>
+    <div class="legend"><span><i style="background:#D55E00"></i>fraud (up)</span><span><i style="background:#0072B2"></i>not fraud (down)</span></div>
+    <p class="small" style="margin:6px 0 0"><b>Yes:</b> ${sh(below)}. <b>No:</b> ${sh(above)}.</p>`;
+}
+
+$("sub").onclick = async () => {
+  if (!q[0]) return;
+  $("sub").disabled = true; $("err").textContent = "";
+  try { st = await FRAUD.submit(st, "main", { q: q.map((x) => x ? { f: x.f, c: x.c } : null) }, null); paint(); $("vDone").scrollIntoView({ behavior: "smooth", block: "center" }); }
+  catch (e) { $("err").textContent = e.message; if (/revealed|locked/i.test(e.message)) refresh(); }
+  finally { $("sub").disabled = !q[0]; }
+};
+
+// ---------------------------------------------------------------- result (new cases are loaded only now)
+function loadKey() {
+  if (window.TREE_TEST) { clearInterval(poll); showResult(); return; }
+  if (keyLoading) return;
+  keyLoading = true;
+  $("vResult").innerHTML = `<div class="card">Testing on the 1,000 new transactions…</div>`;
+  const s = document.createElement("script"); s.src = "key.js?v=10";
+  s.onload = () => loadKey();
+  s.onerror = () => { keyLoading = false; s.remove(); $("vResult").innerHTML = `<div class="card err">Could not load the results. Retrying…</div>`; };
+  document.body.appendChild(s);
+}
+function listHtml(cq) {
+  const part = (x) => x ? M.words(x) : "stop";
+  return `<ol class="list"><li><b>${M.words(cq[0])}</b></li><li>If yes: ${part(cq[1])}</li><li>If no: ${part(cq[2])}</li></ol>`;
+}
+let resultFor = null;
+function showResult() {
+  const mine = myClean(), sig = JSON.stringify(mine);
+  if (resultFor === sig) return; resultFor = sig;
+  const TEST = window.TREE_TEST;
+  $("vResult").innerHTML = `<div class="card">Working it out…</div>`;
+  setTimeout(() => {
+    const c = M.computer(TRAIN, TEST), e = mine && M.evaluate(mine.q, TRAIN, TEST);
+    const row = (name, o, me) => `<tr class="${me ? "hl" : ""}"><td>${name}</td><td>${pct(o.train)}</td><td><b>${pct(o.test)}</b></td></tr>`;
+    let h = e ? `<div class="card"><h2>Your result</h2><div class="scores">
+        <div><div class="small muted">On the 200 you studied</div><span class="score">${pct(e.train)}</span></div>
+        <div><div class="small muted">On 1,000 new ones</div><span class="score">${pct(e.test)}</span></div></div>
+        ${listHtml(mine.q)}${M.treeHtml(e.tree)}</div>`
+      : `<div class="card"><h2>The instructor has revealed the results</h2><p>You did not submit a checklist before the reveal, so there is no score for you. Here is how the computer did.</p></div>`;
+    h += `<div class="card"><h3>Compare</h3><div class="scroll"><table><tr><th>Checklist</th><th>The 200</th><th>1,000 new</th></tr>
+        ${e ? row("Yours", e, true) : ""}${row("Computer, one question at a time", c.greedy)}${row("Best possible 3 questions", c.best)}${row("Computer, unlimited questions", c.full)}${row("Vote of 200 computer checklists", c.forest)}</table></div></div>`;
+    h += `<div class="card"><h3>Best possible three questions on the 200</h3>${M.treeHtml(c.best.tree)}</div>`;
+    h += `<div class="card"><h3>What was going on</h3>
+      <p style="margin-top:0">A checklist like yours is called a <b>decision tree</b>. What counts is the score on <b>new</b> cases, not on the ones used to write it.</p>
+      <p><b>One question at a time can mislead.</b> "Online purchase?" tells you little by itself. But online fraud and in-person fraud leave different clues, so it is a very good <i>first</i> question. A computer that always grabs the best single question next gets ${pct(c.greedy.test)} on new cases; the best set of three gets ${pct(c.best.test)}.</p>
+      <p><b>More questions can hurt.</b> With unlimited questions the computer explains ${pct(c.full.train)} of the 200, but only ${pct(c.full.test)} of new ones. It memorized coincidences. This is <b>overfitting</b>.</p>
+      <p style="margin-bottom:0"><b>Many checklists voting</b> (a "random forest") get ${pct(c.forest.test)} on new cases, but no one can read them as a short list.</p></div>`;
+    $("vResult").innerHTML = h;
+  }, 30);
+}
+</script>
+</body>
+</html>

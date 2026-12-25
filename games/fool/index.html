@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* auto-refresh when a newer version is published */
+(function(){var V="10";fetch("../../version.txt?"+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(v){v=v.trim();if(v&&v!==V){var k="fraud_reload_"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1)}catch(e){}location.reload()}}).catch(function(){})})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fool the Detector — Fraud Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../fraud.css?v=10">
+<script src="../../vendor/supabase.js?v=10"></script>
+<script src="../../config.js?v=10"></script>
+<script src="../../fraud.js?v=10"></script>
+<script src="history.js?v=10"></script>
+<script src="model.js?v=10"></script>
+<style>
+  .page{max-width:620px;margin:0 auto;padding:14px 14px 90px}
+  .story{border-left:5px solid var(--gold);background:var(--goldsoft);padding:12px 16px;border-radius:8px}
+  .story p{margin:0 0 8px} .story p:last-child{margin:0}
+  .plot{width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}
+  .plot svg{display:block;width:100%;overflow:hidden}
+  .plot text{font:12px Inter,system-ui,sans-serif;fill:var(--muted)}
+  .plot text.num{font-weight:700;fill:#fff;pointer-events:none}
+  .key{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px}
+  .row{display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,1fr) 44px 34px;gap:8px;align-items:center;margin-bottom:8px}
+  .row.head{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+  .row .n{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center}
+  .row input{padding:8px;font-size:16px}
+  .row input.bad{border-color:var(--bad);background:#fbeceb}
+  .row .clk{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .row button{padding:5px 0}
+  .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:3px solid var(--gold);padding:10px 14px;z-index:5}
+  .bar .in{max-width:620px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between}
+  .cnt{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;line-height:1.3}
+  .conf{background:#eef8f1;border:1px solid var(--good);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .dbtn{background:transparent;color:var(--muted);border:1px dashed var(--rule);font-size:12px;padding:4px 10px}
+  .score{font-family:"Fraunces",Georgia,serif;font-size:30px;font-weight:700;line-height:1.1;text-align:right;white-space:nowrap}
+  .def{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--rule)}
+  .res th,.res td{padding:6px 3px;font-size:13px}
+  .stop{color:var(--bad);font-weight:700}
+</style>
+</head>
+<body>
+<div class="topbar"><a class="brand" href="../../">Fraud Analytics <small>Game 7 · Fool the Detector</small></a><span class="who" id="who"></span></div>
+<div class="page">
+  <div id="demoBanner" class="demo hidden">Demo mode: nothing is saved. <a href="#" id="demoReset">Start over</a> · <button class="dbtn" id="demoRevealBtn">Simulate the instructor's reveal</button></div>
+
+  <section id="gJoin" class="card hidden" style="margin-top:24px">
+    <h2>🕵️ Fool the Detector</h2>
+    <p class="muted small">A classroom simulation: think like a thief to learn how fraud gets caught. Join your class session to play.</p>
+    <label for="gCode">Session code</label><input id="gCode" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
+    <label for="gNick">Nickname (optional: leave blank to stay anonymous)</label><input id="gNick" maxlength="40" autocomplete="off">
+    <button id="gBtnJoin" class="full" style="margin-top:14px">Join</button>
+    <div class="err" id="gJoinErr"></div>
+  </section>
+
+  <section id="gMain" class="hidden">
+    <div class="card story">
+      <h2 style="margin:0 0 8px">🕵️ Fool the Detector</h2>
+      <p>In this game you play the thief. You hold a stolen card and can see how its owner normally shops. <b>Plan 5 purchases</b> (amount and time) for one day. A detector compares each purchase with the owner's habits. If a purchase looks strange, the card is blocked at once and you keep only what you bought earlier that day. <b>Steal as much as you can.</b></p>
+      <p class="small muted">A toy simulation for a fraud-detection class. All data is made up.</p>
+    </div>
+
+    <div id="vInput">
+      <div class="card" style="padding:12px">
+        <p class="small" style="margin:0 0 6px"><b>Tap the chart</b> to place purchases 1 to 5. Drag a marker to move it.</p>
+        <div class="plot" id="plot"></div>
+        <div class="key"><span><b style="color:#0072B2">●</b> The owner's past purchases</span><span><b>➊</b> Your planned purchases</span></div>
+      </div>
+      <div class="card" style="padding:14px">
+        <h3>Your shopping list</h3>
+        <p class="small muted" style="margin:0 0 8px">Type or adjust here. Time is the hour of the day from 0 to 24 (13.5 means 13:30). Amounts from $1 to $5,000. Purchases happen in time order.</p>
+        <div class="row head"><span>#</span><span>Amount ($)</span><span>Hour (0–24)</span><span>Clock</span><span></span></div>
+        <div id="list"></div>
+      </div>
+      <div class="err" id="err" style="padding:0 4px"></div>
+    </div>
+
+    <div id="vDone" class="conf hidden"><b>✔ Submitted.</b> <span id="doneInfo"></span><br>
+      <span class="small">You can change your plan until the instructor reveals the results. Keep this page open: your results will appear here.</span></div>
+
+    <div id="vResult" class="hidden"></div>
+  </section>
+</div>
+<div class="bar hidden" id="bar"><div class="in"><span class="cnt" id="cnt"></span><span style="display:flex;gap:8px"><button class="ghost" id="clr">Clear</button><button id="sub" disabled>Submit</button></span></div></div>
+
+<script>
+const $ = FRAUD.$, M = FOOL, HIST = FOOL_HISTORY;
+let st = null, poll = null, detLoading = null, dirty = false;
+let plan = Array.from({ length: M.N }, () => [null, null]);        // [amount, hour] per marker number
+
+FRAUD.setup({ game: "fool", defaults: M.DEFAULTS });
+$("gBtnJoin").onclick = join;
+$("gNick").addEventListener("keydown", (e) => { if (e.key === "Enter") join(); });
+$("demoReset").onclick = (e) => { e.preventDefault(); FRAUD.forget(); location.reload(); };
+$("demoRevealBtn").onclick = async () => { FRAUD.demoReveal(); await refresh(); };
+init();
+
+async function init() {
+  if (FRAUD.DEMO) $("demoBanner").classList.remove("hidden");
+  $("gCode").value = FRAUD.urlCode() || (FRAUD.DEMO ? "DEMO" : "");
+  const s = FRAUD.saved(), want = FRAUD.urlCode();
+  let state = null;
+  if (s && (!want || s.code === want)) state = await FRAUD.resume();
+  if (state) load(state);
+  else { show("gJoin"); (want ? $("gNick") : $("gCode")).focus(); }
+}
+function show(id) { ["gJoin", "gMain"].forEach((s) => $(s).classList.toggle("hidden", s !== id)); window.scrollTo(0, 0); }
+async function join() {
+  $("gJoinErr").textContent = ""; $("gBtnJoin").disabled = true;
+  try { load(await FRAUD.join($("gCode").value.trim(), $("gNick").value.trim())); }
+  catch (e) { $("gJoinErr").textContent = e.message; }
+  finally { $("gBtnJoin").disabled = false; }
+}
+const mySub = () => (st.submissions || []).find((s) => s.kind === "main") || null;
+
+function load(state) {
+  st = state;
+  $("who").textContent = st.nickname + " · " + st.session.code;
+  show("gMain");
+  const mine = mySub(), d = mine && M.clean(mine.data);
+  if (d && !dirty) plan = d.p.map((x) => x.slice());
+  buildList(); paint();
+  clearInterval(poll); poll = setInterval(refresh, 4000);
+}
+async function refresh() {
+  if (!st || document.hidden && !FRAUD.DEMO) return;
+  try { const s = await FRAUD.rpc("fraud_resume", { p_player: st.player_id, p_token: st.token }); st = s; if (s.session.revealed) paint(); }
+  catch (_) { /* transient: retry on the next tick */ }
+}
+function paint() {
+  const revealed = st.session.revealed, mine = mySub();
+  $("vInput").classList.toggle("hidden", revealed);
+  $("bar").classList.toggle("hidden", revealed);
+  $("vDone").classList.toggle("hidden", revealed || !mine);
+  $("vResult").classList.toggle("hidden", !revealed);
+  $("sub").textContent = mine ? "Update" : "Submit";
+  if (mine) $("doneInfo").textContent = "Saved at " + new Date(mine.updated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + ".";
+  if (revealed) showResult(); else { drawPlot(); update(); }
+}
+
+// ---------------------------------------------------------------- chart (amount on a log scale)
+const H = 340, PL = 46, PR = 12, PT = 12, PB = 38;
+let W = 320;
+const X = (hr) => PL + (W - PL - PR) * hr / 24, Y = (a) => PT + (H - PT - PB) * (1 - M.posOf(a));
+const has = (p) => M.okAmount(p[0]) && M.okHour(p[1]);
+function drawPlot() {
+  W = Math.max(260, $("plot").clientWidth);
+  let o = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Past purchases by hour and amount, with your planned purchases">
+    <rect x="${PL}" y="${PT}" width="${W - PL - PR}" height="${H - PT - PB}" fill="#fff" stroke="#d8ddd8"/>`;
+  [1, 3, 10, 30, 100, 300, 1000, 5000].forEach((a) => { o += `<line x1="${PL}" x2="${W - PR}" y1="${Y(a)}" y2="${Y(a)}" stroke="#eceeec"/><text x="${PL - 5}" y="${Y(a) + 4}" text-anchor="end">$${a.toLocaleString("en-US")}</text>`; });
+  for (let hr = 0; hr <= 24; hr += 3) o += `<line x1="${X(hr)}" x2="${X(hr)}" y1="${PT}" y2="${H - PB}" stroke="#eceeec"/><text x="${X(hr)}" y="${H - PB + 15}" text-anchor="middle">${hr}</text>`;
+  o += `<text x="${(PL + W - PR) / 2}" y="${H - 5}" text-anchor="middle">Hour of day (amounts on a log scale)</text>`;
+  HIST.forEach(([a, hr]) => { o += `<circle cx="${X(hr).toFixed(1)}" cy="${Y(a).toFixed(1)}" r="3.5" fill="#0072B2" fill-opacity=".65"/>`; });
+  plan.forEach((p, i) => { if (has(p)) o += `<circle cx="${X(p[1])}" cy="${Y(p[0])}" r="11" fill="#18201d" stroke="#f2b632" stroke-width="2.5"/><text class="num" x="${X(p[1])}" y="${Y(p[0]) + 4}" text-anchor="middle">${i + 1}</text>`; });
+  $("plot").innerHTML = o + "</svg>";
+}
+(function wire() {
+  const box = $("plot"); let drag = -1, down = null, moved = false;
+  const pos = (e) => { const r = box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const near = (q) => { let best = -1, bd = 22; plan.forEach((p, i) => { if (!has(p)) return; const d = Math.hypot(X(p[1]) - q.x, Y(p[0]) - q.y); if (d <= bd) { bd = d; best = i; } }); return best; };
+  const valueAt = (q) => {
+    const hr = Math.max(0, Math.min(24, Math.round((q.x - PL) / (W - PL - PR) * 240) / 10));
+    const a = M.amountAt(Math.max(0, Math.min(1, 1 - (q.y - PT) / (H - PT - PB))));
+    return [Math.min(M.AMAX, a >= 10 ? Math.round(a) : Math.round(a * 10) / 10), hr];
+  };
+  // a touch that starts on a marker drags it; any other swipe scrolls the page as usual
+  box.addEventListener("touchstart", (e) => { const t = e.touches[0]; if (near(pos(t)) >= 0) e.preventDefault(); }, { passive: false });
+  box.addEventListener("pointerdown", (e) => { const q = pos(e); drag = near(q); down = q; moved = false; if (drag >= 0) { try { box.setPointerCapture(e.pointerId); } catch (_) {} } });
+  box.addEventListener("pointermove", (e) => { if (drag < 0) return; const q = pos(e); if (!moved && Math.hypot(q.x - down.x, q.y - down.y) < 6) return; moved = true; plan[drag] = valueAt(q); changed(); });
+  box.addEventListener("pointerup", (e) => {
+    const q = pos(e);
+    // a tap places the next purchase, even close to another marker (only a tap right on a marker does not)
+    if (!moved && down && Math.hypot(q.x - down.x, q.y - down.y) < 8 && !(drag >= 0 && Math.hypot(X(plan[drag][1]) - q.x, Y(plan[drag][0]) - q.y) <= 11)) {
+      const i = plan.findIndex((p) => !has(p));
+      if (i < 0) $("err").textContent = "All 5 purchases are placed. Drag a marker, or edit the list.";
+      else { plan[i] = valueAt(q); changed(); }
+    }
+    drag = -1; down = null;
+  });
+  box.addEventListener("pointercancel", () => { drag = -1; down = null; });
+})();
+
+// ---------------------------------------------------------------- list
+function buildList() {
+  $("list").innerHTML = plan.map((_, i) => `<div class="row"><span class="n">${i + 1}</span>
+    <input type="number" min="1" max="5000" step="0.01" inputmode="decimal" data-i="${i}" data-k="0" aria-label="Purchase ${i + 1} amount in dollars">
+    <input type="number" min="0" max="24" step="0.1" inputmode="decimal" data-i="${i}" data-k="1" aria-label="Purchase ${i + 1} hour of day">
+    <span class="clk" id="clk${i}"></span><button class="ghost sm" data-del="${i}" aria-label="Remove purchase ${i + 1}">✕</button></div>`).join("");
+  $("list").querySelectorAll("input").forEach((el) => {
+    el.addEventListener("input", () => {
+      const v = el.value === "" ? null : Number(el.value), k = +el.dataset.k;
+      plan[+el.dataset.i][k] = v == null || !isFinite(v) ? null : Math.round(v * (k ? 10 : 100)) / (k ? 10 : 100);
+      changed(el);
+    });
+    el.addEventListener("change", () => syncList());
+  });
+  $("list").querySelectorAll("button").forEach((b) => b.onclick = () => { plan[+b.dataset.del] = [null, null]; changed(); });
+  syncList();
+}
+function syncList(skip) {
+  $("list").querySelectorAll("input").forEach((el) => {
+    const v = plan[+el.dataset.i][+el.dataset.k];
+    if (el !== skip) el.value = v == null ? "" : v;
+    el.classList.toggle("bad", v != null && !(+el.dataset.k ? M.okHour : M.okAmount)(v));
+  });
+  plan.forEach((p, i) => { $("clk" + i).textContent = M.okHour(p[1]) ? M.clock(p[1]) : ""; });
+}
+function changed(from) { dirty = true; $("err").textContent = ""; syncList(from); drawPlot(); update(); }
+function update() {
+  const n = plan.filter(has).length;
+  $("cnt").innerHTML = `${n}/${M.N} purchases<br>Planned: ${M.money(M.total(plan.filter(has)))}`;
+  $("sub").disabled = n !== M.N; $("clr").disabled = !plan.some((p) => p[0] != null || p[1] != null);
+}
+$("clr").onclick = () => { plan = plan.map(() => [null, null]); changed(); };
+$("sub").onclick = async () => {
+  const data = M.clean({ p: plan });
+  if (!data) { $("err").textContent = "Fill in all 5 purchases: amounts $1 to $5,000, hours 0 to 24."; return; }
+  $("sub").disabled = true; $("err").textContent = "";
+  try {
+    st = await FRAUD.submit(st, "main", data, null);
+    plan = data.p.map((x) => x.slice()); dirty = false; syncList(); paint();      // numbered in time order
+    $("vDone").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  catch (e) { $("err").textContent = e.message; if (/revealed|locked/i.test(e.message)) refresh(); }
+  finally { update(); }
+};
+
+// ---------------------------------------------------------------- result
+// the detector is fetched only after the reveal
+function loadDetector() {
+  if (window.FOOL_DETECTOR) return Promise.resolve();
+  if (!detLoading) detLoading = new Promise((ok, bad) => {
+    const s = document.createElement("script"); s.src = "detector.js?v=10"; s.onload = ok;
+    s.onerror = () => { detLoading = null; s.remove(); bad(new Error("load")); };
+    document.head.appendChild(s);
+  });
+  return detLoading;
+}
+async function showResult() {
+  clearInterval(poll);
+  try { await loadDetector(); }
+  catch (_) { $("vResult").innerHTML = `<div class="card">Could not load the results. Retrying…</div>`; setTimeout(showResult, 3000); return; }
+  const mine = mySub(), d = mine && M.clean(mine.data);
+  $("vResult").innerHTML = resultHtml(d);
+  drawResult(d);
+}
+const WHY = { single: "the detector found it unusual", total: "the day's total went over $350", burst: "it was the 3rd purchase within 2 hours", rule: "it was above $500" };
+function resultHtml(d) {
+  const D = FOOL_DETECTOR, fa = M.falseAlarms(HIST), o = d && M.outcome(d.p);
+  const map = `<div class="card" style="padding:12px"><h3>How strange does each purchase look?</h3><div><canvas id="map"></canvas></div>${M.scaleHtml()}
+    <div class="key"><span><b style="color:#0072B2">●</b> Owner's history</span>${d ? "<span>○ Passed</span><span>■ Blocked by the detector</span><span>◆ Blocked by the daily check</span><span>Dashed: never happened</span>" : ""}</div></div>`;
+  let h = "";
+  if (!d) h += `<div class="card"><h2>The instructor has revealed the results</h2><p style="margin-bottom:0">You did not submit a plan before the reveal, so there is no score for you. Here is how the detector sees this card.</p></div>`;
+  else {
+    h += `<div class="card"><h2>What you got away with</h2><p class="small muted" style="margin:0">You planned ${M.money(o.total)}.</p>` + M.DEFENCES.map(([k, label]) => {
+      const r = o[k]; return `<div class="def"><span><b>${label}</b><br><span class="small muted">${r.blocked ? `Blocked at ${M.clock(d.p[r.at][1])}: ${WHY[r.why]}` : "Never blocked"}</span></span><span class="score">${M.money(r.stolen)}</span></div>`; }).join("") + `</div>`;
+  }
+  h += map;
+  if (d) {
+    const cell = (r, i) => !r.blocked || i < r.at ? "kept" : i === r.at ? `<span class="stop">blocked</span>` : "–";
+    h += `<div class="card"><h3>Purchase by purchase</h3><div class="scroll"><table class="res"><tr><th>Time</th><th>Amount</th><th>Rule</th><th>Detector</th><th>+ Daily</th></tr>${d.p.map((x, i) =>
+      `<tr><td>${i + 1}. ${M.clock(x[1])}</td><td>${M.money(x[0])}</td><td>${cell(o.rule, i)}</td><td>${cell(o.single, i)}</td><td>${cell(o.full, i)}</td></tr>`).join("")}</table></div></div>`;
+  }
+  h += `<div class="card"><h3>What was going on</h3>
+    <p style="margin-top:0">The detector is an <b>isolation forest</b>. It never saw an example of fraud. It learned only the owner's ${fa.n} past purchases, then cut that cloud of points apart with random splits on amount and time, ${D.TREES} times over. A purchase that is <b>easy to cut off from the rest</b> is unusual, gets a high score, and above ${D.THRESHOLD.toFixed(2)} the card is blocked.</p>
+    <p>So a smart thief imitates the owner: moderate amounts, at the usual hours.</p>
+    <p><b>The twist: the daily pattern check.</b> Five ordinary-looking purchases can be a very strange <i>day</i>. The owner makes at most about 3 purchases a day and usually spends under $150. This check blocks the card when the day's total passes $350 or a 3rd purchase comes within 2 hours.</p>
+    <p class="small muted" style="margin-bottom:0"><b>The price of catching thieves:</b> on the owner's own ${fa.n} purchases, the $500 rule raises ${fa.rule} false alarm${fa.rule === 1 ? "" : "s"} and the detector raises ${fa.single.length}${fa.single.length ? ` (${fa.single.map((x) => M.money(x[0])).join(" and ")}, both genuine)` : ""}. Unusual is not the same as fraud.</p></div>`;
+  return h;
+}
+function drawResult(d) {
+  const cv = $("map"); if (!cv) return;
+  let marks = [];
+  if (d) { const o = M.outcome(d.p), f = o.full;
+    marks = d.p.map((x, i) => ({ a: x[0], h: x[1], n: i + 1, shape: !f.blocked || i < f.at ? "pass" : i > f.at ? "never" : f.why === "single" ? "block" : "day" })); }
+  M.drawMap(cv, { history: HIST, marks });
+}
+
+let lastW = window.innerWidth, rz = null;
+window.addEventListener("resize", () => {
+  if (window.innerWidth === lastW) return; lastW = window.innerWidth;
+  clearTimeout(rz); rz = setTimeout(() => { if (!st) return; if (!st.session.revealed) drawPlot(); else if (window.FOOL_DETECTOR) { const m = mySub(); drawResult(m && M.clean(m.data)); } }, 150);
+});
+</script>
+</body>
+</html>
